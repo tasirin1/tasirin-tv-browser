@@ -158,8 +158,9 @@ class BrowseActivity : AppCompatActivity() {
                 currentFocus?.clearFocus()
                 return true
             }
-            if (tab != null && tab.webView.canGoBack()) {
-                tab.webView.goBack()
+            // Lewat kembali(): entri riwayat domain router lama dimuat
+            // ulang lewat arahan gateway + pengawas, bukan goBack mentah.
+            if (tab != null && tab.kembali()) {
                 return true
             }
             return super.dispatchKeyEvent(event)

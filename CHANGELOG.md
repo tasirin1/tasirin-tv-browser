@@ -5,6 +5,26 @@ Semua perubahan penting dicatat di sini. Format mengikuti
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-14
+
+### Fixed
+
+- Ronde ke-4 `tplinkwifi.net` masih "Opening..." putih sesudah 1 menit di
+  v0.1.8 dan halaman error diagnostik tak pernah muncul. Akar terbukti
+  dari kode: pengawas menggantung dibatalkan tanpa syarat oleh
+  `onProgressChanged >= 100` dan `onPageFinished` URL apa pun — muatan
+  yang "selesai" tapi putih (frameset admin lama gagal render) dan
+  callback basi muatan sebelumnya membatalkannya, jadi pengawas tak
+  pernah menembak. Kini pengawas hanya dibatalkan `onPageFinished` URL
+  yang sedang diawasi atau muat baru (generasi muatan), progres 100
+  tidak lagi membatalkannya, dan halaman selesai-tapi-kosong diperiksa
+  isinya sesudah jeda render lalu ditampilkan sebagai error diagnostik.
+  Jalur yang melewati `muat()` ditutup: `goBack`/`goForward` (tombol +
+  Back remote) memeriksa entri riwayat — domain router lama dimuat
+  ulang lewat arahan gateway + pengawas — dan redirect di
+  `shouldOverrideUrlLoading` kini lewat `muat()`. Bilah alamat selalu
+  langsung menampilkan tujuan akhir sejak Enter ditekan.
+
 ## [0.1.8] - 2026-12-14
 
 ### Fixed

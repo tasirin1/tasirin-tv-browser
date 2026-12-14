@@ -177,10 +177,10 @@ class TabFragment : Fragment() {
 
     private fun aturBilahAlamat(tampilan: View) {
         tampilan.findViewById<ImageButton>(R.id.tombolKembali).setOnClickListener {
-            if (webView.canGoBack()) webView.goBack()
+            kembali()
         }
         tampilan.findViewById<ImageButton>(R.id.tombolMaju).setOnClickListener {
-            if (webView.canGoForward()) webView.goForward()
+            maju()
         }
         tampilan.findViewById<ImageButton>(R.id.tombolMuatUlang).setOnClickListener {
             // Lewat muat() supaya arahan domain router + pengawas ikut jalan;
@@ -239,7 +239,10 @@ class TabFragment : Fragment() {
             url, GatewayJaringan.baca(requireContext())
         )
         val tujuan = if (prefs.paksaHttps) LogikaUrl.paksaHttps(diarahkan) else diarahkan
-        if (tujuan != url && ::kolomUrl.isInitialized) kolomUrl.setText(tujuan)
+        // Bilah alamat langsung menampilkan tujuan akhir sejak Enter
+        // ditekan (mis. tplinkwifi.net berubah jadi IP gateway), supaya
+        // pengguna melihat sendiri arahan bekerja atau gateway-nya salah.
+        if (::kolomUrl.isInitialized) kolomUrl.setText(tujuan)
         // Muatan baru: bendera error lama dan progres basi halaman
         // sebelumnya tidak boleh menelan pengawas muatan ini. Tanpa ini,
         // sesudah satu halaman error, muatan berikutnya yang menggantung
@@ -266,12 +269,17 @@ class TabFragment : Fragment() {
     // sebelumnya selama muatan baru belum bergerak (mis. DNS menggantung),
     // sehingga pengawas mengira halaman sudah selesai dan diam saja.
     private var progresTerakhir = 0
+
+    // Generasi muatan: naik tiap muat(). Pengawas dan pemeriksa halaman
+    // kosong hanya berlaku untuk generasi yang membuatnya; callback basi
+    // dari muatan sebelumnya tidak boleh membatalkan/menimpa muatan baru.
+    private var generasiMuatan = 0
+
     private val pengawasMenggantung = Runnable {
         val url = urlDiawasi ?: return@Runnable
         urlDiawasi = null
         tenggatPengawas = 0L
         if (!::webView.isInitialized || menampilkanError) return@Runnable
-        if (progresTerakhir >= 100) return@Runnable
         val urlAkhir = webView.url ?: url
         webView.stopLoading()
         progres.visibility = View.GONE
@@ -296,6 +304,7 @@ class TabFragment : Fragment() {
      */
     private fun mulaiPengawas(url: String, tenggatBaru: Boolean = false) {
         if (url == "about:blank") return
+        if (tenggatBaru) generasiMuatan++
         val sekarang = android.os.SystemClock.uptimeMillis()
         if (!tenggatBaru && urlDiawasi != null && tenggatPengawas > sekarang) {
             urlDiawasi = url
@@ -311,6 +320,81 @@ class TabFragment : Fragment() {
         penangan.removeCallbacks(pengawasMenggantung)
         urlDiawasi = null
         tenggatPengawas = 0L
+    }
+
+    /**
+     * Kembali/maju riwayat WebView. Entri lama domain router
+     * (tplinkwifi.net dari bookmark/riwayat sebelum arahan gateway ada)
+     * TIDAK boleh dimuat mentah oleh goBack/goForward — itu melewati
+     * arahan + pengawas dan menggantung putih selamanya. Entri seperti
+     * itu dimuat ulang lewat muat().
+     */
+    fun kembali(): Boolean {
+        if (!::webView.isInitialized || !webView.canGoBack()) return false
+        val daftar = webView.copyBackForwardList()
+        val target = daftar.getItemAtIndex(daftar.currentIndex - 1)?.url
+        if (target != null && LogikaUrl.domainRouter(LogikaUrl.host(target))) {
+            muat(target)
+        } else {
+            // Muatan riwayat tetap diawasi: tenggat baru dari sekarang.
+            menampilkanError = false
+            progresTerakhir = 0
+            target?.let { mulaiPengawas(it, tenggatBaru = true) }
+            webView.goBack()
+        }
+        return true
+    }
+
+    fun maju(): Boolean {
+        if (!::webView.isInitialized || !webView.canGoForward()) return false
+        val daftar = webView.copyBackForwardList()
+        val target = daftar.getItemAtIndex(daftar.currentIndex + 1)?.url
+        if (target != null && LogikaUrl.domainRouter(LogikaUrl.host(target))) {
+            muat(target)
+        } else {
+            menampilkanError = false
+            progresTerakhir = 0
+            target?.let { mulaiPengawas(it, tenggatBaru = true) }
+            webView.goForward()
+        }
+        return true
+    }
+
+    /**
+     * Halaman "selesai" tapi putih kosong (frameset admin lama yang gagal
+     * render di WebView STB tua) lolos dari pengawas menggantung karena
+     * onPageFinished/progres 100 datang normal. Sesudah selesai, beri
+     * jeda render lalu periksa isi dokumen: nyaris kosong tanpa
+     * frame/video/gambar = tampilkan error diagnostik, bukan putih.
+     */
+    private fun periksaHalamanKosong(url: String, generasi: Int) {
+        penangan.postDelayed({
+            if (generasi != generasiMuatan || menampilkanError) return@postDelayed
+            if (!::webView.isInitialized || webView.url != url) return@postDelayed
+            webView.evaluateJavascript(
+                "(function(){var d=document;var b=d.body;" +
+                    "var teks=b?b.innerText.trim().length:0;" +
+                    "var unsur=d.querySelectorAll('frame,iframe,video,canvas,img').length;" +
+                    "var html=d.documentElement?d.documentElement.innerHTML.length:0;" +
+                    "return teks+','+unsur+','+html;})()"
+            ) { hasil ->
+                if (generasi != generasiMuatan || menampilkanError) return@evaluateJavascript
+                val angka = hasil?.trim('"')?.split(',')?.mapNotNull { it.toIntOrNull() }
+                if (angka == null || angka.size != 3) return@evaluateJavascript
+                val (teks, unsur, html) = angka
+                if (teks == 0 && unsur == 0 && html < 300) {
+                    tampilkanError(
+                        url,
+                        "Halaman tampil kosong",
+                        "Halaman selesai dimuat tetapi isinya kosong " +
+                            "(teks 0, unsur 0, HTML $html byte). Halaman " +
+                            "admin lama bisa gagal render di WebView STB " +
+                            "ini. Diagnostik: URL $url, gateway terbaca " +
+                            "${GatewayJaringan.baca(requireContext()) ?: "tidak terbaca"}."
+                    )
+                }
+            }
+        }, JEDA_PERIKSA_KOSONG_MS)
     }
 
     /**
@@ -516,13 +600,15 @@ class TabFragment : Fragment() {
                 url, GatewayJaringan.baca(requireContext())
             )
             if (diarahkan != url) {
-                view.loadUrl(diarahkan)
+                // Lewat muat(): bilah alamat, penyesuaian host, dan
+                // pengawas ikut jalan (loadUrl mentah melewati semuanya).
+                muat(diarahkan)
                 return true
             }
             if (prefs.paksaHttps && url.startsWith("http://", true)) {
                 val naik = LogikaUrl.paksaHttps(url)
                 if (naik != url) {
-                    view.loadUrl(naik)
+                    muat(naik)
                     return true
                 }
             }
@@ -554,7 +640,14 @@ class TabFragment : Fragment() {
 
         override fun onPageFinished(view: WebView, url: String) {
             super.onPageFinished(view, url)
-            hentikanPengawas()
+            // Hanya selesai URL yang SEDANG diawasi yang membatalkan
+            // pengawas. onPageFinished basi (muatan sebelumnya, halaman
+            // error about:blank) tidak boleh membatalkannya — itulah
+            // sebab pengawas tak pernah menembak di perangkat.
+            if (url == urlDiawasi) {
+                hentikanPengawas()
+                periksaHalamanKosong(url, generasiMuatan)
+            }
             if (!kolomUrl.hasFocus() && !menampilkanError) kolomUrl.setText(url)
             cekBintang(url)
             catatRiwayat(url, view.title)
@@ -702,7 +795,9 @@ class TabFragment : Fragment() {
     private inner class KlienChrome : WebChromeClient() {
         override fun onProgressChanged(view: WebView, newProgress: Int) {
             progresTerakhir = newProgress
-            if (newProgress >= 100) hentikanPengawas()
+            // Progres 100 TIDAK membatalkan pengawas: halaman putih
+            // frameset melaporkan 100 normal. Hanya onPageFinished URL
+            // yang diawasi (atau muat baru) yang membatalkannya.
             progres.progress = newProgress
             progres.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
         }
@@ -755,6 +850,7 @@ class TabFragment : Fragment() {
     companion object {
         private const val ARG_URL = "url"
         private const val BATAS_MUAT_MS = 20_000L
+        private const val JEDA_PERIKSA_KOSONG_MS = 4_000L
         private const val USER_AGENT_DESKTOP =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
