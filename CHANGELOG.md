@@ -5,6 +5,14 @@ Semua perubahan penting dicatat di sini. Format mengikuti
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-14
+
+### Fixed
+
+- Domain lokal router (tplinkwifi.net, routerlogin.net, fritz.box, dll.)
+  dan nama host LAN tanpa titik dibuka via http apa adanya, sama seperti
+  IP lokal: tidak dipaksa https, tidak diblokir PopupGuard.
+
 ## [0.1.1] - 2026-12-14
 
 ### Fixed

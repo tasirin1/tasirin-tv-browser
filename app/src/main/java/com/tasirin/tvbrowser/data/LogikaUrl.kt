@@ -12,6 +12,12 @@ object LogikaUrl {
         "duckduckgo" to "https://duckduckgo.com/?q="
     )
 
+    private val DOMAIN_LOKAL_ROUTER = setOf(
+        "tplinkwifi.net", "tplinkrepeater.net", "routerlogin.net",
+        "routerlogin.com", "myrouter.local", "fritz.box", "speedport.ip",
+        "gateway.2wire.net", "setuprouter.com", "www.routerlogin.net"
+    )
+
     private val DOMAIN_MESIN_CARI = setOf(
         "google.com", "bing.com", "duckduckgo.com", "baidu.com"
     )
@@ -79,6 +85,12 @@ object LogikaUrl {
     fun hostLokal(host: String?): Boolean {
         val h = host?.lowercase()?.trim('[', ']') ?: return false
         if (h == "localhost" || h.endsWith(".local")) return true
+        // Domain lokal router umum: hanya hidup di LAN, umumnya http saja.
+        if (h in DOMAIN_LOKAL_ROUTER || DOMAIN_LOKAL_ROUTER.any { h.endsWith(".$it") }) {
+            return true
+        }
+        // Host tanpa titik (nama perangkat LAN, mis. "router", "stb") = lokal.
+        if (!h.contains('.')) return true
         val bagian = h.split('.')
         if (bagian.size != 4) return false
         val oktet = bagian.map { it.toIntOrNull() ?: return false }

@@ -55,6 +55,18 @@ class LogikaUrlTest {
         assertTrue(LogikaUrl.hostLokal("192.168.1.1"))
         assertFalse(LogikaUrl.hostLokal("contoh.com"))
         assertFalse(LogikaUrl.hostLokal("172.32.0.1"))
+        assertEquals(
+            "http://tplinkwifi.net",
+            LogikaUrl.normalisasi("tplinkwifi.net", "google")
+        )
+        assertEquals(
+            "http://routerlogin.net",
+            LogikaUrl.normalisasi("routerlogin.net", "google")
+        )
+        assertEquals(
+            "http://tplinkwifi.net",
+            LogikaUrl.paksaHttps("http://tplinkwifi.net")
+        )
     }
 
     @Test
