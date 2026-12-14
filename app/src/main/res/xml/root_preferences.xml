@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <ListPreference
+        android:defaultValue="google"
+        android:entries="@array/mesin_cari_label"
+        android:entryValues="@array/mesin_cari_nilai"
+        android:key="mesin_cari"
+        android:summary="%s"
+        android:title="Mesin pencari" />
+
+    <SeekBarPreference
+        android:defaultValue="5"
+        android:key="ukuran_pointer"
+        android:max="12"
+        android:summary="Ukuran kursor pointer (3–12)"
+        android:title="Ukuran pointer"
+        app:min="3" />
+
+    <SeekBarPreference
+        android:defaultValue="5"
+        android:key="kecepatan_pointer"
+        android:max="10"
+        android:summary="Kecepatan gerak kursor (1–10)"
+        android:title="Kecepatan pointer"
+        app:min="1" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:key="simpan_riwayat"
+        android:title="Simpan riwayat" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:key="paksa_https"
+        android:summary="Alamat http otomatis dinaikkan ke https"
+        android:title="Paksa HTTPS" />
+
+    <SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:key="cookie_pihak_ketiga"
+        android:title="Cookie pihak ketiga" />
+</PreferenceScreen>

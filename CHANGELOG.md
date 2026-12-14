@@ -1,0 +1,25 @@
+# Changelog
+
+Semua perubahan penting dicatat di sini. Format mengikuti
+[Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-14
+
+### Added
+
+- Layar awal: kolom alamat/pencarian, baris kartu Bookmark & Riwayat (Room).
+- Layar browsing landscape: bar tab (tambah/tutup/ganti, maks 10 tab),
+  bilah alamat + bintang bookmark, tombol kembali/maju/muat ulang/beranda.
+- Kursor pointer virtual D-pad: gerak tombol arah, tahan meluncur dengan
+  akselerasi, gulir di tepi, OK = klik; ukuran & kecepatan bisa diatur.
+- WebView sistem: JavaScript + DOM storage, zoom, wide viewport,
+  user-agent desktop Chrome modern, cookie pihak ketiga, cache normal,
+  upload berkas, video fullscreen, unduhan via DownloadManager.
+- PopupGuard: blokir pengalihan domain lain tanpa klik pengguna, panel izin
+  per domain (Selalu Izinkan / Izinkan Sekali / Selalu Blokir).
+- Pengaturan: mesin pencari (Google/Bing/DuckDuckGo), ukuran & kecepatan
+  pointer, simpan riwayat, paksa HTTPS, cookie pihak ketiga.
+- Logo globe biru + panah kursor (adaptive icon + mipmap fallback).
+- minSdk 23 (Android 6, STB B860H), targetSdk 34. Tanpa iklan/billing.

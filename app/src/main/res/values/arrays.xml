@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="mesin_cari_label">
+        <item>Google</item>
+        <item>Bing</item>
+        <item>DuckDuckGo</item>
+    </string-array>
+    <string-array name="mesin_cari_nilai">
+        <item>google</item>
+        <item>bing</item>
+        <item>duckduckgo</item>
+    </string-array>
+</resources>

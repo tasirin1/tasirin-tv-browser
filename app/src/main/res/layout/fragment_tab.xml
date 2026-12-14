@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@+id/kontenTab"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:background="@color/panel"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="16dp" android:paddingRight="8dp">
+
+            <ImageButton
+                android:id="@+id/tombolKembali"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_tombol"
+                android:contentDescription="@string/kembali"
+                android:src="@drawable/ic_back" />
+
+            <ImageButton
+                android:id="@+id/tombolMaju"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_tombol"
+                android:contentDescription="@string/maju"
+                android:src="@drawable/ic_forward" />
+
+            <ImageButton
+                android:id="@+id/tombolMuatUlang"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_tombol"
+                android:contentDescription="@string/muat_ulang"
+                android:src="@drawable/ic_refresh" />
+
+            <ImageButton
+                android:id="@+id/tombolBeranda"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_tombol"
+                android:contentDescription="@string/beranda"
+                android:src="@drawable/ic_home" />
+
+            <EditText
+                android:id="@+id/kolomUrl"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_kartu"
+                android:hint="@string/alamat_atau_cari"
+                android:imeOptions="actionSearch"
+                android:inputType="textUri"
+                android:paddingLeft="16dp" android:paddingRight="14dp"
+                android:selectAllOnFocus="true"
+                android:singleLine="true"
+                android:textColor="@color/teks"
+                android:textColorHint="@color/teks_redup" />
+
+            <ImageButton
+                android:id="@+id/tombolBintang"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_tombol"
+                android:contentDescription="@string/tambah_bookmark"
+                android:src="@drawable/ic_star_border" />
+
+            <ImageButton
+                android:id="@+id/tombolIzin"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_tombol"
+                android:contentDescription="@string/izin_domain"
+                android:src="@drawable/ic_shield" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/progres"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:max="100"
+            android:visibility="gone" />
+
+        <FrameLayout
+            android:id="@+id/wadahWeb"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+    </LinearLayout>
+
+    <!-- Wadah video fullscreen HTML5. -->
+    <FrameLayout
+        android:id="@+id/wadahVideo"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#000000"
+        android:visibility="gone" />
+
+    <!-- Panel izin domain (PopupGuard). -->
+    <LinearLayout
+        android:id="@+id/panelIzin"
+        android:layout_width="420dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_kartu"
+        android:orientation="vertical"
+        android:padding="20dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/teksIzin"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/teks"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/tombolSelaluIzinkan"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_tombol"
+            android:text="@string/selalu_izinkan"
+            android:textColor="@color/teks" />
+
+        <Button
+            android:id="@+id/tombolIzinkanSekali"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_tombol"
+            android:text="@string/izinkan_sekali"
+            android:textColor="@color/teks" />
+
+        <Button
+            android:id="@+id/tombolSelaluBlokir"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_tombol"
+            android:text="@string/selalu_blokir"
+            android:textColor="@color/teks" />
+
+        <Button
+            android:id="@+id/tombolTutupPanel"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_tombol"
+            android:text="@string/tutup"
+            android:textColor="@color/teks" />
+    </LinearLayout>
+</FrameLayout>

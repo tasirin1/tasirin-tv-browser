@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Globe biru + panah kursor putih tepi biru tua di kanan bawah. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Globe -->
+    <path
+        android:fillColor="#2E7CF6"
+        android:pathData="M50,22C65.5,22 78,34.5 78,50C78,65.5 65.5,78 50,78C34.5,78 22,65.5 22,50C22,34.5 34.5,22 50,22Z" />
+    <!-- Garis bujur -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M50,24a10,26 0,1 0,0.01 0zM50,24a19,26 0,1 0,0.01 0z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.6" />
+    <!-- Garis lintang -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M24,50h52M29,36h42M29,64h42"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.6" />
+    <!-- Panah kursor -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M60,58l28,14 -12,3 5,13 -7,3 -5,-13 -9,8z"
+        android:strokeColor="#102A5A"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.4" />
+</vector>

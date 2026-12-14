@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tasirin TV Browser</string>
+    <string name="pengaturan">Pengaturan</string>
+    <string name="alamat_atau_cari">Ketik alamat atau kata pencarian…</string>
+    <string name="buka">Buka</string>
+    <string name="bookmark">Bookmark</string>
+    <string name="riwayat">Riwayat</string>
+    <string name="kosong_bookmark">Belum ada bookmark. Buka situs lalu tekan bintang.</string>
+    <string name="kosong_riwayat">Belum ada riwayat.</string>
+    <string name="tab_baru">Tab baru</string>
+    <string name="tutup_tab">Tutup tab</string>
+    <string name="kembali">Kembali</string>
+    <string name="maju">Maju</string>
+    <string name="muat_ulang">Muat ulang</string>
+    <string name="beranda">Beranda</string>
+    <string name="tambah_bookmark">Tambah bookmark</string>
+    <string name="hapus_bookmark">Hapus bookmark</string>
+    <string name="izin_domain">Izin domain</string>
+    <string name="selalu_izinkan">Selalu Izinkan</string>
+    <string name="selalu_blokir">Selalu Blokir</string>
+    <string name="izinkan_sekali">Izinkan Sekali</string>
+    <string name="tutup">Tutup</string>
+    <string name="unduh">Unduh</string>
+    <string name="batal">Batal</string>
+</resources>
