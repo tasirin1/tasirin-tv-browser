@@ -5,6 +5,22 @@ Semua perubahan penting dicatat di sini. Format mengikuti
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-14
+
+### Fixed
+
+- Diagnostik v0.1.10 di STB pengguna membuktikan pemeriksa kosong kini
+  bekerja: `http://192.168.0.1/` selesai dimuat tetapi kosong (teks 0,
+  unsur berisi 0, frame kosong 0, HTML 2240 byte, gateway terbaca
+  192.168.0.1). Halaman akar admin lama isinya skrip pengalih yang gagal
+  jalan di WebView Android 6, sedangkan `/index.htm` manual tampil utuh
+  dan login TP-Link di HP sempurna. Kini halaman lokal jalur admin lama
+  yang divonis kosong (atau gagal/error HTTP, mis. 404) dicoba otomatis
+  berurutan sekali per jalur: `/` ke `/index.htm` lalu `/login.htm`,
+  hanya host lokal, tidak pernah mundur/loop, bilah alamat mengikuti
+  jalur yang tampil. Bila semua jalur kosong/gagal, diagnostik tetap
+  muncul dan menyebutkan jalur yang sudah dicoba otomatis.
+
 ## [0.1.10] - 2026-12-14
 
 ### Fixed

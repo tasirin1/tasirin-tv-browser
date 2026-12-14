@@ -222,6 +222,59 @@ class LogikaUrlTest {
     }
 
     @Test
+    fun jalurAdminLamaBerurutanTanpaLoop() {
+        // Akar "/" kosong (skrip pengalih gagal di WebView tua) -> index,
+        // index kosong -> login, login kosong -> berhenti (diagnostik).
+        assertEquals(
+            "http://192.168.0.1/index.htm",
+            LogikaUrl.jalurAdminBerikutnya("http://192.168.0.1/", emptySet())
+        )
+        assertEquals(
+            "http://192.168.0.1/login.htm",
+            LogikaUrl.jalurAdminBerikutnya(
+                "http://192.168.0.1/index.htm", setOf("/")
+            )
+        )
+        assertEquals(
+            null,
+            LogikaUrl.jalurAdminBerikutnya(
+                "http://192.168.0.1/login.htm", setOf("/", "/index.htm")
+            )
+        )
+        // Jalur yang sudah dicoba dilewati, tidak pernah mundur.
+        assertEquals(
+            "http://192.168.0.1/login.htm",
+            LogikaUrl.jalurAdminBerikutnya(
+                "http://192.168.0.1/", setOf("/index.htm")
+            )
+        )
+        assertEquals(
+            null,
+            LogikaUrl.jalurAdminBerikutnya(
+                "http://192.168.0.1/index.htm", setOf("/login.htm")
+            )
+        )
+        // Port dipertahankan, query lama dibuang.
+        assertEquals(
+            "http://192.168.0.1:8080/index.htm",
+            LogikaUrl.jalurAdminBerikutnya(
+                "http://192.168.0.1:8080/?x=1", emptySet()
+            )
+        )
+        // Situs umum dan jalur lokal bukan admin tidak disentuh.
+        assertEquals(
+            null,
+            LogikaUrl.jalurAdminBerikutnya("https://contoh.com/", emptySet())
+        )
+        assertEquals(
+            null,
+            LogikaUrl.jalurAdminBerikutnya(
+                "http://192.168.0.100:8080/remote", emptySet()
+            )
+        )
+    }
+
+    @Test
     fun mesinCariDikenali() {
         assertTrue(LogikaUrl.domainMesinCari("https://www.google.com/search?q=x"))
         assertFalse(LogikaUrl.domainMesinCari("https://contoh.com"))

@@ -224,7 +224,14 @@ class TabFragment : Fragment() {
         tampilan.findViewById<View>(R.id.tombolTutupPanel).setOnClickListener { tutupPanel() }
     }
 
-    fun muat(url: String) {
+    // Jalur admin lama yang sudah dicoba otomatis pada rantai muatan ini
+    // ("/" kosong -> /index.htm -> /login.htm). Di-reset tiap muat baru
+    // dari pengguna; muat cadangan meneruskan rantai yang sama supaya
+    // tidak loop dan diagnostik bisa menyebut jalur yang sudah dicoba.
+    private val jalurAdminDicoba = mutableSetOf<String>()
+
+    fun muat(url: String, rantaiAdmin: Boolean = false) {
+        if (!rantaiAdmin) jalurAdminDicoba.clear()
         // Domain lokal router diarahkan langsung ke IP gateway: nama seperti
         // tplinkwifi.net hanya hidup bila DNS jaringan mengenalnya, di STB
         // lain muatannya menggantung jadi halaman putih. Bilah alamat
@@ -333,6 +340,7 @@ class TabFragment : Fragment() {
             // Muatan riwayat tetap diawasi: tenggat baru dari sekarang.
             menampilkanError = false
             progresTerakhir = 0
+            jalurAdminDicoba.clear()
             target?.let { mulaiPengawas(it, tenggatBaru = true) }
             webView.goBack()
         }
@@ -348,6 +356,7 @@ class TabFragment : Fragment() {
         } else {
             menampilkanError = false
             progresTerakhir = 0
+            jalurAdminDicoba.clear()
             target?.let { mulaiPengawas(it, tenggatBaru = true) }
             webView.goForward()
         }
@@ -414,16 +423,46 @@ class TabFragment : Fragment() {
         }, JEDA_PERIKSA_KOSONG_MS)
     }
 
+    /**
+     * Coba jalur admin lama berikutnya (/index.htm, lalu /login.htm) bila
+     * halaman lokal ini kosong/gagal. True bila cadangan dimulai.
+     * Halaman akar "/" admin lama sering hanya skrip pengalih yang gagal
+     * jalan di WebView Android 6 (selesai dimuat, teks 0), sedangkan
+     * /index.htm manual tampil utuh — jadi jangan berhenti di diagnostik
+     * sebelum jalur yang terbukti itu dicoba otomatis, sekali per jalur.
+     */
+    private fun cobaJalurAdminBerikutnya(url: String): Boolean {
+        val berikut = LogikaUrl.jalurAdminBerikutnya(url, jalurAdminDicoba)
+            ?: return false
+        jalurAdminDicoba.add(LogikaUrl.jalur(url))
+        muat(berikut, rantaiAdmin = true)
+        return true
+    }
+
+    /** Daftar jalur admin yang sudah dicoba, urut, untuk diagnostik. */
+    private fun jalurAdminSudahDicoba(urlKini: String): String {
+        val semua = jalurAdminDicoba + LogikaUrl.jalur(urlKini)
+        return LogikaUrl.JALUR_ADMIN_LAMA.filter { it in semua }
+            .joinToString(", ")
+    }
+
     private fun vonisKosong(url: String, generasi: Int, percobaan: Int, rincian: String) {
         if (percobaan < 2) {
             periksaHalamanKosong(url, generasi, percobaan + 1)
             return
         }
+        if (cobaJalurAdminBerikutnya(url)) return
+        val dicoba = jalurAdminSudahDicoba(url)
         tampilkanError(
             url,
             "Halaman tampil kosong",
             "Halaman selesai dimuat tetapi isinya kosong ($rincian). " +
                 "Halaman admin lama bisa gagal render di WebView STB ini. " +
+                (if (dicoba.isNotEmpty()) {
+                    "Jalur admin yang sudah dicoba otomatis: $dicoba. "
+                } else {
+                    ""
+                }) +
                 "Diagnostik: URL $url, gateway terbaca " +
                 "${GatewayJaringan.baca(requireContext()) ?: "tidak terbaca"}."
         )
@@ -696,11 +735,20 @@ class TabFragment : Fragment() {
             if (!request.isForMainFrame) return
             hentikanPengawas()
             val url = request.url.toString()
+            // Jalur admin lama yang gagal (mis. /index.htm tidak ada di
+            // router ini) jangan berhenti di error: coba jalur berikutnya.
+            if (cobaJalurAdminBerikutnya(url)) return
+            val dicoba = jalurAdminSudahDicoba(url)
             tampilkanError(
                 url,
                 "Halaman gagal dibuka",
                 "${LogikaUrl.pesanError(error.errorCode)} " +
-                    "(kode ${error.errorCode}: ${error.description})"
+                    "(kode ${error.errorCode}: ${error.description})" +
+                    (if (jalurAdminDicoba.isNotEmpty()) {
+                        " Jalur admin yang sudah dicoba otomatis: $dicoba."
+                    } else {
+                        ""
+                    })
             )
         }
 
@@ -714,10 +762,21 @@ class TabFragment : Fragment() {
             // 401 ditangani dialog login di onReceivedHttpAuthRequest.
             if (errorResponse.statusCode == 401) return
             if (errorResponse.statusCode >= 400) {
+                val url = request.url.toString()
+                // 404 di satu jalur admin lama (mis. router tanpa
+                // /index.htm) bukan vonis akhir: coba jalur berikutnya.
+                if (cobaJalurAdminBerikutnya(url)) return
+                val dicoba = jalurAdminSudahDicoba(url)
                 tampilkanError(
-                    request.url.toString(),
+                    url,
                     "Server menjawab error ${errorResponse.statusCode}",
-                    "HTTP ${errorResponse.statusCode} ${errorResponse.reasonPhrase ?: ""}".trim()
+                    ("HTTP ${errorResponse.statusCode} " +
+                        "${errorResponse.reasonPhrase ?: ""}").trim() +
+                        (if (jalurAdminDicoba.isNotEmpty()) {
+                            " Jalur admin yang sudah dicoba otomatis: $dicoba."
+                        } else {
+                            ""
+                        })
                 )
             }
         }

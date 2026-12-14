@@ -133,6 +133,49 @@ object LogikaUrl {
     /** True bila URL menunjuk perangkat lokal/LAN. */
     fun urlLokal(url: String?): Boolean = hostLokal(host(url))
 
+    /** Jalur (path) URL, "/" bila kosong/tak terbaca. */
+    fun jalur(url: String?): String {
+        if (url.isNullOrBlank()) return "/"
+        return try {
+            URI(url).rawPath?.takeIf { it.isNotEmpty() } ?: "/"
+        } catch (e: Exception) {
+            "/"
+        }
+    }
+
+    // Jalur umum halaman admin router lama, urut dari akar. Halaman akar
+    // "/" admin lama sering hanya berisi skrip pengalih ke /index.htm yang
+    // gagal jalan di WebView Android 6: muatan selesai, teks 0, putih.
+    // Buktinya di perangkat pengguna: "/" kosong (HTML 2240 byte, teks 0)
+    // sedangkan /index.htm manual menampilkan admin utuh.
+    val JALUR_ADMIN_LAMA = listOf("/", "/index.htm", "/login.htm")
+
+    /**
+     * Jalur admin lama berikutnya yang belum dicoba untuk [url] lokal yang
+     * kosong/gagal, atau null bila bukan host lokal, jalurnya bukan jalur
+     * admin lama, atau semua jalur sesudahnya sudah dicoba. Hanya maju
+     * mengikuti urutan [JALUR_ADMIN_LAMA] (tidak pernah mundur/loop), dan
+     * query/fragment lama dibuang. Port eksplisit dipertahankan.
+     */
+    fun jalurAdminBerikutnya(url: String, sudahDicoba: Set<String>): String? {
+        if (!urlLokal(url)) return null
+        val uri = try {
+            URI(url)
+        } catch (e: Exception) {
+            return null
+        }
+        val hostUrl = uri.host ?: return null
+        val path = uri.rawPath?.takeIf { it.isNotEmpty() } ?: "/"
+        val posisi = JALUR_ADMIN_LAMA.indexOf(path)
+        if (posisi < 0) return null
+        val dicoba = sudahDicoba + path
+        val berikut = JALUR_ADMIN_LAMA.drop(posisi + 1)
+            .firstOrNull { it !in dicoba } ?: return null
+        val skema = uri.scheme?.lowercase() ?: "http"
+        val port = if (uri.port > 0) ":${uri.port}" else ""
+        return "$skema://$hostUrl$port$berikut"
+    }
+
     /** True bila host adalah domain lokal router yang dikenal. */
     fun domainRouter(host: String?): Boolean {
         val h = host?.lowercase() ?: return false
