@@ -106,6 +106,49 @@ object LogikaUrl {
     /** True bila URL menunjuk perangkat lokal/LAN. */
     fun urlLokal(url: String?): Boolean = hostLokal(host(url))
 
+    /** True bila host adalah domain lokal router yang dikenal. */
+    fun domainRouter(host: String?): Boolean {
+        val h = host?.lowercase() ?: return false
+        return h in DOMAIN_LOKAL_ROUTER || DOMAIN_LOKAL_ROUTER.any { h.endsWith(".$it") }
+    }
+
+    /** True bila teks adalah alamat IPv4 privat/loopback yang masuk akal jadi gateway. */
+    fun ipGatewayValid(ip: String?): Boolean {
+        if (ip.isNullOrBlank()) return false
+        val bagian = ip.split('.')
+        if (bagian.size != 4) return false
+        val oktet = bagian.map { it.toIntOrNull() ?: return false }
+        if (oktet.any { it !in 0..255 }) return false
+        // 0.0.0.0 dan alamat jaringan/broadcast bukan gateway.
+        if (oktet[3] == 0 || oktet[3] == 255) return false
+        return hostLokal(ip)
+    }
+
+    /**
+     * Domain lokal router (tplinkwifi.net dll.) jangan diandalkan ke DNS:
+     * nama itu hanya ter-resolve bila DNS jaringan mengenalnya, di STB lain
+     * muatannya menggantung jadi halaman putih. Arahkan langsung ke IP
+     * gateway jaringan saat ini; bila gateway tak terbaca, cadangan
+     * 192.168.0.1. Skema dipaksa http (admin router umumnya http saja),
+     * path/query/fragment dipertahankan, port eksplisit dipertahankan.
+     * URL lain dikembalikan apa adanya.
+     */
+    fun arahkanDomainRouter(url: String, gateway: String?): String {
+        val hostUrl = host(url) ?: return url
+        if (!domainRouter(hostUrl)) return url
+        val ip = if (ipGatewayValid(gateway)) gateway!! else "192.168.0.1"
+        val uri = try {
+            URI(url)
+        } catch (e: Exception) {
+            return url
+        }
+        val port = if (uri.port > 0) ":${uri.port}" else ""
+        val path = uri.rawPath?.takeIf { it.isNotEmpty() } ?: "/"
+        val query = uri.rawQuery?.let { "?$it" } ?: ""
+        val fragment = uri.rawFragment?.let { "#$it" } ?: ""
+        return "http://$ip$port$path$query$fragment"
+    }
+
     /** Naikkan http ke https; URL lokal/LAN dan URL lain dibiarkan. */
     fun paksaHttps(url: String): String =
         if (url.startsWith("http://", true) && !urlLokal(url)) {

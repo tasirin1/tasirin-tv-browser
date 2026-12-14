@@ -9,6 +9,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -38,6 +40,7 @@ import androidx.fragment.app.Fragment
 import com.tasirin.tvbrowser.R
 import com.tasirin.tvbrowser.data.BasisData
 import com.tasirin.tvbrowser.data.Bookmark
+import com.tasirin.tvbrowser.data.GatewayJaringan
 import com.tasirin.tvbrowser.data.LogikaUrl
 import com.tasirin.tvbrowser.data.Prefs
 import com.tasirin.tvbrowser.data.Riwayat
@@ -219,9 +222,53 @@ class TabFragment : Fragment() {
     }
 
     fun muat(url: String) {
-        val tujuan = if (prefs.paksaHttps) LogikaUrl.paksaHttps(url) else url
+        // Domain lokal router diarahkan langsung ke IP gateway: nama seperti
+        // tplinkwifi.net hanya hidup bila DNS jaringan mengenalnya, di STB
+        // lain muatannya menggantung jadi halaman putih. Bilah alamat
+        // menampilkan IP hasil arahan apa adanya (jujur, tidak menyamar).
+        val diarahkan = LogikaUrl.arahkanDomainRouter(
+            url, GatewayJaringan.baca(requireContext())
+        )
+        val tujuan = if (prefs.paksaHttps) LogikaUrl.paksaHttps(diarahkan) else diarahkan
+        if (tujuan != url && ::kolomUrl.isInitialized) kolomUrl.setText(tujuan)
         sesuaikanUntukHost(tujuan)
         webView.loadUrl(tujuan)
+    }
+
+    // Pengawas muatan menggantung: halaman utama yang tak selesai dalam
+    // BATAS_MUAT_MS ditampilkan sebagai error jelas, bukan putih kosong
+    // selamanya. Dimulai di onPageStarted, dibatalkan saat halaman selesai,
+    // error, atau dialog login/SSL menunggu pengguna. Unduhan dan video
+    // tidak diganggu: keduanya berjalan sesudah halaman selesai dimuat.
+    private val penangan = Handler(Looper.getMainLooper())
+    private var urlDiawasi: String? = null
+    private val pengawasMenggantung = Runnable {
+        val url = urlDiawasi ?: return@Runnable
+        urlDiawasi = null
+        if (!::webView.isInitialized || menampilkanError) return@Runnable
+        if (webView.progress >= 100) return@Runnable
+        webView.stopLoading()
+        progres.visibility = View.GONE
+        tampilkanError(
+            url,
+            "Halaman terlalu lama dimuat",
+            "Muatan tidak selesai dalam ${BATAS_MUAT_MS / 1000} detik " +
+                "(menggantung). Server mungkin tidak menjawab, atau nama " +
+                "host tidak ter-resolve di jaringan ini. Untuk router, " +
+                "coba buka alamat IP-nya langsung, mis. 192.168.0.1."
+        )
+    }
+
+    private fun mulaiPengawas(url: String) {
+        hentikanPengawas()
+        if (url == "about:blank") return
+        urlDiawasi = url
+        penangan.postDelayed(pengawasMenggantung, BATAS_MUAT_MS)
+    }
+
+    private fun hentikanPengawas() {
+        penangan.removeCallbacks(pengawasMenggantung)
+        urlDiawasi = null
     }
 
     /**
@@ -383,6 +430,7 @@ class TabFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        hentikanPengawas()
         keluarFullscreenVideo()
         webView.stopLoading()
         (webView.parent as? ViewGroup)?.removeView(webView)
@@ -406,6 +454,14 @@ class TabFragment : Fragment() {
                 } catch (e: Exception) {
                     true
                 }
+            }
+            // Tautan ke domain lokal router juga diarahkan ke IP gateway.
+            val diarahkan = LogikaUrl.arahkanDomainRouter(
+                url, GatewayJaringan.baca(requireContext())
+            )
+            if (diarahkan != url) {
+                view.loadUrl(diarahkan)
+                return true
             }
             if (prefs.paksaHttps && url.startsWith("http://", true)) {
                 val naik = LogikaUrl.paksaHttps(url)
@@ -437,10 +493,12 @@ class TabFragment : Fragment() {
             // reset bendera untuk itu, supaya bilah alamat tetap alamat asli.
             if (url != "about:blank") menampilkanError = false
             sesuaikanUntukHost(url)
+            mulaiPengawas(url)
         }
 
         override fun onPageFinished(view: WebView, url: String) {
             super.onPageFinished(view, url)
+            hentikanPengawas()
             if (!kolomUrl.hasFocus() && !menampilkanError) kolomUrl.setText(url)
             cekBintang(url)
             catatRiwayat(url, view.title)
@@ -456,6 +514,7 @@ class TabFragment : Fragment() {
         ) {
             super.onReceivedError(view, request, error)
             if (!request.isForMainFrame) return
+            hentikanPengawas()
             val url = request.url.toString()
             tampilkanError(
                 url,
@@ -491,6 +550,8 @@ class TabFragment : Fragment() {
             host: String,
             realm: String
         ) {
+            // Dialog menunggu pengguna: jangan dipotong pengawas menggantung.
+            hentikanPengawas()
             val konteks = requireContext()
             val masukanNama = EditText(konteks).apply { hint = "Nama pengguna" }
             val masukanSandi = EditText(konteks).apply {
@@ -511,6 +572,7 @@ class TabFragment : Fragment() {
                     handler.proceed(
                         masukanNama.text.toString(), masukanSandi.text.toString()
                     )
+                    view.url?.let { mulaiPengawas(it) }
                 }
                 .setNegativeButton(R.string.batal) { _, _ ->
                     handler.cancel()
@@ -531,6 +593,7 @@ class TabFragment : Fragment() {
         ) {
             val url = error.url ?: view.url ?: ""
             if (LogikaUrl.urlLokal(url)) {
+                hentikanPengawas()
                 // Perangkat LAN sering sertifikat self-signed: tanya pengguna,
                 // jangan diam-diam gagal jadi halaman putih.
                 AlertDialog.Builder(requireContext())
@@ -539,7 +602,10 @@ class TabFragment : Fragment() {
                         "$url memakai sertifikat SSL yang tidak bisa " +
                             "diverifikasi (umum di router/perangkat LAN). Lanjut?"
                     )
-                    .setPositiveButton("Lanjut") { _, _ -> handler.proceed() }
+                    .setPositiveButton("Lanjut") { _, _ ->
+                        handler.proceed()
+                        mulaiPengawas(url)
+                    }
                     .setNegativeButton(R.string.batal) { _, _ ->
                         handler.cancel()
                         tampilkanError(
@@ -561,6 +627,7 @@ class TabFragment : Fragment() {
 
     private inner class KlienChrome : WebChromeClient() {
         override fun onProgressChanged(view: WebView, newProgress: Int) {
+            if (newProgress >= 100) hentikanPengawas()
             progres.progress = newProgress
             progres.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
         }
@@ -612,6 +679,7 @@ class TabFragment : Fragment() {
 
     companion object {
         private const val ARG_URL = "url"
+        private const val BATAS_MUAT_MS = 20_000L
         private const val USER_AGENT_DESKTOP =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"

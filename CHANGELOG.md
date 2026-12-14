@@ -5,6 +5,22 @@ Semua perubahan penting dicatat di sini. Format mengikuti
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-14
+
+### Fixed
+
+- Domain lokal router (tplinkwifi.net, routerlogin.net, fritz.box, dll.)
+  tidak lagi diandalkan ke DNS: diarahkan langsung ke IP gateway jaringan
+  aktif (Wi-Fi maupun kabel LAN, dibaca dari rute bawaan LinkProperties),
+  cadangan 192.168.0.1 bila gateway tak terbaca. Bilah alamat menampilkan
+  IP hasil arahan apa adanya. Nama router yang tak ter-resolve DNS di STB
+  sebelumnya membuat muatan menggantung jadi halaman putih kosong.
+- Pengawas muatan menggantung: halaman utama yang tidak selesai dalam
+  20 detik kini dihentikan dan ditampilkan sebagai halaman error jelas
+  (sebab dugaan, tombol Coba lagi, saran membuka IP router langsung),
+  bukan putih kosong selamanya. Dialog login/SSL menunggu pengguna tidak
+  dipotong pengawas; unduhan dan video tidak diganggu.
+
 ## [0.1.3] - 2026-12-14
 
 ### Fixed

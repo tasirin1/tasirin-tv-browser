@@ -107,6 +107,67 @@ class LogikaUrlTest {
     }
 
     @Test
+    fun domainRouterDiarahkanKeGateway() {
+        // Gateway terbaca: nama router diganti IP gateway, path dipertahankan.
+        assertEquals(
+            "http://192.168.0.1/",
+            LogikaUrl.arahkanDomainRouter("http://tplinkwifi.net/", "192.168.0.1")
+        )
+        assertEquals(
+            "http://192.168.1.1/admin?x=1",
+            LogikaUrl.arahkanDomainRouter(
+                "http://routerlogin.net/admin?x=1", "192.168.1.1"
+            )
+        )
+        // https ke router tetap diturunkan http ke gateway.
+        assertEquals(
+            "http://10.0.0.1/",
+            LogikaUrl.arahkanDomainRouter("https://fritz.box/", "10.0.0.1")
+        )
+        // Subdomain domain router ikut diarahkan, port dipertahankan.
+        assertEquals(
+            "http://192.168.0.1:8080/",
+            LogikaUrl.arahkanDomainRouter(
+                "http://www.tplinkwifi.net:8080/", "192.168.0.1"
+            )
+        )
+    }
+
+    @Test
+    fun domainRouterCadanganBilaGatewayTakTerbaca() {
+        assertEquals(
+            "http://192.168.0.1/",
+            LogikaUrl.arahkanDomainRouter("http://tplinkwifi.net/", null)
+        )
+        // Gateway tak valid / IP publik tidak dipakai, jatuh ke cadangan.
+        assertEquals(
+            "http://192.168.0.1/",
+            LogikaUrl.arahkanDomainRouter("http://tplinkwifi.net/", "8.8.8.8")
+        )
+        assertEquals(
+            "http://192.168.0.1/",
+            LogikaUrl.arahkanDomainRouter("http://tplinkwifi.net/", "0.0.0.0")
+        )
+        assertFalse(LogikaUrl.ipGatewayValid("192.168.0.0"))
+        assertFalse(LogikaUrl.ipGatewayValid("bukan-ip"))
+        assertTrue(LogikaUrl.ipGatewayValid("172.16.0.1"))
+    }
+
+    @Test
+    fun urlBukanDomainRouterTakDiubah() {
+        assertEquals(
+            "https://google.com/",
+            LogikaUrl.arahkanDomainRouter("https://google.com/", "192.168.0.1")
+        )
+        assertEquals(
+            "http://192.168.0.1/",
+            LogikaUrl.arahkanDomainRouter("http://192.168.0.1/", "192.168.1.1")
+        )
+        assertTrue(LogikaUrl.domainRouter("tplinkwifi.net"))
+        assertFalse(LogikaUrl.domainRouter("contoh.com"))
+    }
+
+    @Test
     fun mesinCariDikenali() {
         assertTrue(LogikaUrl.domainMesinCari("https://www.google.com/search?q=x"))
         assertFalse(LogikaUrl.domainMesinCari("https://contoh.com"))
