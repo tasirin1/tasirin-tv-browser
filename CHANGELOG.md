@@ -5,6 +5,27 @@ Semua perubahan penting dicatat di sini. Format mengikuti
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-14
+
+### Added
+
+- Isi otomatis kata sandi lokal: WebView lama tidak punya autofill
+  berguna, jadi formulir login dideteksi sendiri (kolom
+  `type=password`). Sesudah pengguna menekan masuk, ditawarkan simpan;
+  nama pengguna + kata sandi disimpan terenkripsi AES-256-GCM dengan
+  kunci Android Keystore, hanya per host persis, tidak pernah dikirim
+  ke mana pun atau dicatat ke log. Bila enkripsi gagal, simpan ditolak
+  (tidak ada teks polos). Halaman login host yang sama dibuka lagi:
+  ditawarkan isi (atau hapus tersimpan). Pengaturan punya "Hapus semua
+  kata sandi". Penangkapan lewat `evaluateJavascript` berkala, tanpa
+  JavascriptInterface.
+
+### Changed
+
+- Kursor pointer virtual digambar ulang: panah modern halus vektor
+  dengan bayangan lembut, isi putih tepi gelap kontras di latar terang
+  maupun gelap, ukuran tetap mengikuti pengaturan.
+
 ## [0.1.13] - 2026-12-14
 
 ### Fixed

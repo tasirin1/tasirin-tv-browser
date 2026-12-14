@@ -36,6 +36,8 @@ import android.widget.ImageButton
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONObject
+import org.json.JSONTokener
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import com.tasirin.tvbrowser.R
@@ -43,6 +45,8 @@ import com.tasirin.tvbrowser.data.BasisData
 import com.tasirin.tvbrowser.data.Bookmark
 import com.tasirin.tvbrowser.data.GatewayJaringan
 import com.tasirin.tvbrowser.data.LogikaUrl
+import com.tasirin.tvbrowser.data.LogikaSandi
+import com.tasirin.tvbrowser.data.PenyimpanSandi
 import com.tasirin.tvbrowser.data.Prefs
 import com.tasirin.tvbrowser.data.Riwayat
 
@@ -109,6 +113,7 @@ class TabFragment : Fragment() {
     ): View {
         val tampilan = inflater.inflate(R.layout.fragment_tab, container, false)
         prefs = Prefs(requireContext())
+        penyimpanSandi = PenyimpanSandi(requireContext())
         penjaga = PopupGuard(prefs)
         kolomUrl = tampilan.findViewById(R.id.kolomUrl)
         progres = tampilan.findViewById(R.id.progres)
@@ -239,6 +244,25 @@ class TabFragment : Fragment() {
     // tertimpa percobaan /index.htm yang mungkin 404 tanpa error JS.
     private var errorJsTerakhir: String? = null
 
+    // Isi otomatis kata sandi lokal terenkripsi (PenyimpanSandi).
+    // WebView lama tidak punya autofill berguna, jadi halaman login
+    // dideteksi sendiri: JS penangkap dipasang di halaman yang punya
+    // kolom type=password, hasil tangkapan (sesudah pengguna menekan
+    // masuk) dibaca berkala lewat evaluateJavascript — tanpa
+    // JavascriptInterface yang bisa dipanggil halaman mana pun.
+    // Kata sandi tidak pernah dicatat ke log atau dikirim ke mana pun.
+    private lateinit var penyimpanSandi: PenyimpanSandi
+    private var hostDitawariIsi: String? = null
+    private var dialogSandiTampil = false
+
+    private val pemeriksaLogin = object : Runnable {
+        override fun run() {
+            if (!::webView.isInitialized || menampilkanError) return
+            periksaFormulirLogin()
+            penangan.postDelayed(this, JEDA_PERIKSA_LOGIN_MS)
+        }
+    }
+
     fun muat(url: String, rantaiAdmin: Boolean = false) {
         if (!rantaiAdmin) {
             jalurAdminDicoba.clear()
@@ -262,6 +286,7 @@ class TabFragment : Fragment() {
         // (mis. DNS tplinkwifi.net) tak pernah menampilkan error.
         menampilkanError = false
         progresTerakhir = 0
+        hostDitawariIsi = null
         sesuaikanUntukHost(tujuan)
         // Muatan baru dari pengguna = tenggat pengawas baru.
         mulaiPengawas(tujuan, tenggatBaru = true)
@@ -652,6 +677,108 @@ class TabFragment : Fragment() {
         }
     }
 
+    /**
+     * Baca keadaan formulir login halaman kini: ada kolom kata sandi?
+     * kosong? ada tangkapan sesudah menekan masuk? Lalu tawarkan isi
+     * (host sama, kolom kosong) atau tawarkan simpan (tangkapan beda
+     * dari tersimpan). Dialog tidak ditumpuk.
+     */
+    private fun periksaFormulirLogin() {
+        val url = webView.url ?: return
+        val host = LogikaSandi.kunciHost(url) ?: return
+        webView.evaluateJavascript(JS_DETEKSI_LOGIN) { hasil ->
+            if (!isAdded || dialogSandiTampil || menampilkanError) return@evaluateJavascript
+            if (LogikaSandi.kunciHost(webView.url) != host) return@evaluateJavascript
+            val teks = try {
+                JSONTokener(hasil ?: "null").nextValue() as? String
+            } catch (e: Exception) {
+                null
+            } ?: return@evaluateJavascript
+            val obj = try {
+                JSONObject(teks)
+            } catch (e: Exception) {
+                return@evaluateJavascript
+            }
+            val tangkap = obj.optJSONObject("tangkap")
+            if (tangkap != null) {
+                val nama = tangkap.optString("u")
+                val sandi = tangkap.optString("p")
+                val tersimpan = penyimpanSandi.ambil(host)
+                if (LogikaSandi.tawarkanSimpan(
+                        host, nama, sandi,
+                        tersimpan?.namaPengguna, tersimpan?.kataSandi
+                    )
+                ) {
+                    tawarkanSimpanSandi(host, nama, sandi)
+                }
+                return@evaluateJavascript
+            }
+            if (obj.optBoolean("ada") && hostDitawariIsi != host) {
+                val tersimpan = penyimpanSandi.ambil(host)
+                if (LogikaSandi.tawarkanIsi(
+                        host, tersimpan?.kataSandi, obj.optBoolean("kosong")
+                    ) && tersimpan != null
+                ) {
+                    hostDitawariIsi = host
+                    tawarkanIsiSandi(host, tersimpan)
+                }
+            }
+        }
+    }
+
+    private fun tawarkanSimpanSandi(host: String, nama: String, sandi: String) {
+        dialogSandiTampil = true
+        AlertDialog.Builder(requireContext())
+            .setTitle("Simpan kata sandi?")
+            .setMessage(
+                "Simpan kata sandi untuk $host di perangkat ini? " +
+                    "Tersimpan terenkripsi, hanya untuk host ini."
+            )
+            .setPositiveButton("Simpan") { _, _ ->
+                dialogSandiTampil = false
+                val berhasil = penyimpanSandi.simpan(host, nama, sandi)
+                Toast.makeText(
+                    requireContext(),
+                    if (berhasil) {
+                        "Kata sandi $host tersimpan"
+                    } else {
+                        "Enkripsi tidak tersedia, kata sandi tidak disimpan"
+                    },
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            .setNegativeButton("Jangan") { _, _ -> dialogSandiTampil = false }
+            .setOnCancelListener { dialogSandiTampil = false }
+            .show()
+    }
+
+    private fun tawarkanIsiSandi(
+        host: String, tersimpan: PenyimpanSandi.Kredensial
+    ) {
+        dialogSandiTampil = true
+        AlertDialog.Builder(requireContext())
+            .setTitle("Isi kata sandi tersimpan?")
+            .setMessage("Isi kata sandi tersimpan untuk $host?")
+            .setPositiveButton("Isi") { _, _ ->
+                dialogSandiTampil = false
+                val js = JS_ISI_LOGIN
+                    .replace("__NAMA__", JSONObject.quote(tersimpan.namaPengguna))
+                    .replace("__SANDI__", JSONObject.quote(tersimpan.kataSandi))
+                webView.evaluateJavascript(js, null)
+            }
+            .setNegativeButton("Nanti") { _, _ -> dialogSandiTampil = false }
+            .setNeutralButton("Hapus tersimpan") { _, _ ->
+                dialogSandiTampil = false
+                penyimpanSandi.hapus(host)
+                Toast.makeText(
+                    requireContext(),
+                    "Kata sandi $host dihapus", Toast.LENGTH_SHORT
+                ).show()
+            }
+            .setOnCancelListener { dialogSandiTampil = false }
+            .show()
+    }
+
     fun keluarFullscreenVideo() {
         if (tampilanVideo == null) return
         wadahVideo.removeView(tampilanVideo)
@@ -664,6 +791,7 @@ class TabFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        penangan.removeCallbacks(pemeriksaLogin)
         hentikanPengawas()
         keluarFullscreenVideo()
         webView.stopLoading()
@@ -755,6 +883,12 @@ class TabFragment : Fragment() {
                 periksaHalamanKosong(url, generasiMuatan)
             }
             if (!kolomUrl.hasFocus() && !menampilkanError) kolomUrl.setText(url)
+            // Mulai periksa formulir login halaman ini (deteksi kolom
+            // kata sandi + tangkapan sesudah menekan masuk).
+            penangan.removeCallbacks(pemeriksaLogin)
+            if (url != "about:blank") {
+                penangan.postDelayed(pemeriksaLogin, JEDA_PERIKSA_LOGIN_MS)
+            }
             cekBintang(url)
             catatRiwayat(url, view.title)
             saatJudulBerubah?.invoke(judulTab())
@@ -996,6 +1130,61 @@ class TabFragment : Fragment() {
         private const val BATAS_MUAT_MS = 20_000L
         private const val JEDA_PERIKSA_KOSONG_MS = 4_000L
         private const val BATAS_EVALUATE_MS = 2_000L
+        private const val JEDA_PERIKSA_LOGIN_MS = 1_500L
+
+        // Deteksi formulir login + penangkap sesudah menekan masuk.
+        // Penangkap dipasang sekali per halaman (submit formulir, klik
+        // tombol masuk/login, Enter di kolom sandi) dan menyimpan
+        // tangkapan di variabel halaman; pembacaan berikutnya mengambil
+        // lalu menghapusnya. Tanpa JavascriptInterface.
+        private const val JS_DETEKSI_LOGIN =
+            "(function(){try{" +
+                "var p=document.querySelector('input[type=password]');" +
+                "if(!p)return JSON.stringify({ada:false});" +
+                "if(!window.__tasirinLoginPasang){window.__tasirinLoginPasang=1;" +
+                "var tangkap=function(){try{" +
+                "var pw=document.querySelector('input[type=password]');" +
+                "if(!pw||!pw.value)return;" +
+                "var u=document.querySelector('input[autocomplete=username]')" +
+                "||document.querySelector('input[type=email]')" +
+                "||document.querySelector('input[type=text]');" +
+                "window.__tasirinTangkap={u:u?u.value:'',p:pw.value};" +
+                "}catch(e){}};" +
+                "document.addEventListener('submit',tangkap,true);" +
+                "document.addEventListener('click',function(e){try{" +
+                "var t=e.target;var b=t&&t.closest?" +
+                "t.closest('button,input[type=submit],input[type=button]'):null;" +
+                "if(!b)return;" +
+                "var teks=((b.innerText||b.value||'')+'').toLowerCase();" +
+                "if(b.type==='submit'||teks.indexOf('login')>=0||" +
+                "teks.indexOf('log in')>=0||teks.indexOf('masuk')>=0||" +
+                "teks.indexOf('sign in')>=0)tangkap();" +
+                "}catch(err){}},true);" +
+                "document.addEventListener('keydown',function(e){try{" +
+                "if(e.key==='Enter'&&e.target&&e.target.type==='password')" +
+                "tangkap();}catch(err){}},true);" +
+                "}" +
+                "var t=window.__tasirinTangkap||null;" +
+                "window.__tasirinTangkap=null;" +
+                "return JSON.stringify({ada:true,kosong:!p.value,tangkap:t});" +
+                "}catch(e){return JSON.stringify({ada:false});}})()"
+
+        // Isi kolom nama pengguna + kata sandi, picu event input/change
+        // supaya halaman SPA menyadari isinya (setter asli React dsb.).
+        private const val JS_ISI_LOGIN =
+            "(function(){try{" +
+                "function isi(el,v){if(!el)return;" +
+                "var d=Object.getOwnPropertyDescriptor(" +
+                "window.HTMLInputElement.prototype,'value');" +
+                "if(d&&d.set)d.set.call(el,v);else el.value=v;" +
+                "el.dispatchEvent(new Event('input',{bubbles:true}));" +
+                "el.dispatchEvent(new Event('change',{bubbles:true}));}" +
+                "var u=document.querySelector('input[autocomplete=username]')" +
+                "||document.querySelector('input[type=email]')" +
+                "||document.querySelector('input[type=text]');" +
+                "isi(u,__NAMA__);" +
+                "isi(document.querySelector('input[type=password]'),__SANDI__);" +
+                "}catch(e){}})()"
 
         // Polyfill API runtime ES5/ES6 awal yang sering dipakai halaman
         // admin SPA, disuntik hanya untuk host lokal saat halaman mulai

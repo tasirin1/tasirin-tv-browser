@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Kursor pointer virtual: panah modern halus, bayangan lembut di bawah,
+     isi putih dengan tepi gelap kontras supaya terlihat di latar terang
+     maupun gelap. Vektor, tajam di ukuran pengaturan berapa pun. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFF" android:strokeColor="#101418" android:strokeWidth="1.2"
-        android:pathData="M5,3l14,7 -6.5,1.5L15,18l-2.8,1.2 -2.4,-6.2L5,17z"/>
+    <!-- Bayangan lembut: bentuk sama, digeser, hitam tembus pandang. -->
+    <path android:fillColor="#40000000"
+        android:pathData="M6.2,4.6 L19.4,11.4 L13.4,12.8 L15.8,19 L13.2,20.1 L10.8,14 L6.2,17.6 Z"/>
+    <!-- Badan panah: putih, tepi gelap, sudut membulat. -->
+    <path android:fillColor="#FFFFFF" android:strokeColor="#101418"
+        android:strokeWidth="1.4" android:strokeLineJoin="round"
+        android:pathData="M5,3 L18.2,9.8 L12.2,11.2 L14.6,17.4 L12,18.5 L9.6,12.4 L5,16 Z"/>
 </vector>

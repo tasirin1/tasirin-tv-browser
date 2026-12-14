@@ -41,4 +41,8 @@
         android:defaultValue="true"
         android:key="cookie_pihak_ketiga"
         android:title="Cookie pihak ketiga" />
+    <Preference
+        android:key="hapus_sandi"
+        android:summary="Hapus semua kata sandi tersimpan terenkripsi"
+        android:title="Hapus semua kata sandi" />
 </PreferenceScreen>
