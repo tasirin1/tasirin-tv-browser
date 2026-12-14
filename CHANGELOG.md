@@ -5,6 +5,27 @@ Semua perubahan penting dicatat di sini. Format mengikuti
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-14
+
+### Fixed
+
+- Ketik `tplinkwifi.net` di v0.1.9: bilah alamat sudah berubah ke
+  192.168.0.1 (arahan gateway benar) tapi halaman tetap putih dan
+  diagnostik tak muncul. Bukti pembanding: admin Tenda tampil utuh di
+  v0.1.4 (UA desktop + cache normal), putih sejak v0.1.7 mengganti host
+  lokal ke UA bawaan WebView STB tua + `LOAD_NO_CACHE`. Kini UA desktop
+  + cache normal untuk semua host termasuk lokal. Pemeriksa halaman
+  kosong lama juga terbukti tak bisa memvonis frameset: frame kosong
+  dihitung unsur isi dan HTML frameset > 300 byte, jadi syarat kosong
+  tak pernah tercapai, dan `evaluateJavascript` yang tak menjawab/null
+  ditelan diam. Kini isi frame se-origin diperiksa rekursif, frame
+  kosong tidak dihitung isi, vonis lokal tidak diselamatkan panjang
+  HTML, evaluate yang tak menjawab dalam 2 detik atau menjawab rusak
+  untuk host lokal jadi diagnostik, dan dua kali kosong beruntun baru
+  divonis. Redirect sesama host (`/` ke `/index.htm`) ditegaskan lolos
+  PopupGuard dan selesai redirect sesama host ikut menghentikan
+  pengawas + memicu pemeriksa kosong.
+
 ## [0.1.9] - 2026-12-14
 
 ### Fixed

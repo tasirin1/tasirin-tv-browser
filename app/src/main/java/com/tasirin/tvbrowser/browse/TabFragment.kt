@@ -132,13 +132,7 @@ class TabFragment : Fragment() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    // UA bawaan WebView perangkat, ditangkap sebelum ditimpa UA desktop.
-    // Halaman admin router lama bisa menyajikan varian berbeda (atau
-    // menggantung) untuk UA desktop Chrome modern di WebView STB tua.
-    private var userAgentBawaan: String? = null
-
     private fun aturWebView() {
-        userAgentBawaan = webView.settings.userAgentString
         with(webView.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -364,37 +358,75 @@ class TabFragment : Fragment() {
      * Halaman "selesai" tapi putih kosong (frameset admin lama yang gagal
      * render di WebView STB tua) lolos dari pengawas menggantung karena
      * onPageFinished/progres 100 datang normal. Sesudah selesai, beri
-     * jeda render lalu periksa isi dokumen: nyaris kosong tanpa
-     * frame/video/gambar = tampilkan error diagnostik, bukan putih.
+     * jeda render lalu periksa isi dokumen TERMASUK isi frame se-origin:
+     * pemeriksa lama menghitung unsur frame sebagai isi dan menuntut
+     * HTML < 300 byte, padahal frameset kosong memenuhi keduanya, jadi
+     * diagnostik tak pernah muncul di perangkat. Pemeriksa ini juga
+     * membuktikan dirinya: evaluateJavascript yang tak menjawab dalam
+     * BATAS_EVALUATE_MS, atau menjawab null/rusak, untuk host lokal
+     * dianggap halaman kosong dan ditampilkan sebagai diagnostik,
+     * bukan diam selamanya. Dua kali kosong beruntun baru divonis,
+     * supaya frame yang lambat dimuat tidak salah vonis.
      */
-    private fun periksaHalamanKosong(url: String, generasi: Int) {
+    private fun periksaHalamanKosong(url: String, generasi: Int, percobaan: Int = 1) {
         penangan.postDelayed({
             if (generasi != generasiMuatan || menampilkanError) return@postDelayed
-            if (!::webView.isInitialized || webView.url != url) return@postDelayed
-            webView.evaluateJavascript(
-                "(function(){var d=document;var b=d.body;" +
-                    "var teks=b?b.innerText.trim().length:0;" +
-                    "var unsur=d.querySelectorAll('frame,iframe,video,canvas,img').length;" +
-                    "var html=d.documentElement?d.documentElement.innerHTML.length:0;" +
-                    "return teks+','+unsur+','+html;})()"
-            ) { hasil ->
+            if (!::webView.isInitialized) return@postDelayed
+            // Redirect sesudah selesai (mis. / ke /index.htm) mengubah URL;
+            // periksa URL yang sekarang tampil bila masih satu host.
+            val urlKini = webView.url ?: return@postDelayed
+            if (urlKini != url && !LogikaUrl.satuHost(urlKini, url)) return@postDelayed
+            val lokal = LogikaUrl.urlLokal(urlKini)
+            var terjawab = false
+            val batasEvaluate = Runnable {
+                if (terjawab) return@Runnable
+                terjawab = true
+                if (generasi != generasiMuatan || menampilkanError) return@Runnable
+                if (lokal) {
+                    vonisKosong(urlKini, generasi, percobaan,
+                        "pemeriksaan isi halaman tidak dijawab WebView " +
+                            "dalam ${BATAS_EVALUATE_MS / 1000} detik")
+                }
+            }
+            penangan.postDelayed(batasEvaluate, BATAS_EVALUATE_MS)
+            webView.evaluateJavascript(JS_PERIKSA_ISI) { hasil ->
+                if (terjawab) return@evaluateJavascript
+                terjawab = true
+                penangan.removeCallbacks(batasEvaluate)
                 if (generasi != generasiMuatan || menampilkanError) return@evaluateJavascript
-                val angka = hasil?.trim('"')?.split(',')?.mapNotNull { it.toIntOrNull() }
-                if (angka == null || angka.size != 3) return@evaluateJavascript
-                val (teks, unsur, html) = angka
-                if (teks == 0 && unsur == 0 && html < 300) {
-                    tampilkanError(
-                        url,
-                        "Halaman tampil kosong",
-                        "Halaman selesai dimuat tetapi isinya kosong " +
-                            "(teks 0, unsur 0, HTML $html byte). Halaman " +
-                            "admin lama bisa gagal render di WebView STB " +
-                            "ini. Diagnostik: URL $url, gateway terbaca " +
-                            "${GatewayJaringan.baca(requireContext()) ?: "tidak terbaca"}."
-                    )
+                val angka = hasil?.trim('"')?.split(',')
+                    ?.mapNotNull { it.toIntOrNull() }
+                if (angka == null || angka.size != 4) {
+                    if (lokal) {
+                        vonisKosong(urlKini, generasi, percobaan,
+                            "pemeriksaan isi halaman menjawab tidak " +
+                                "terbaca (${hasil ?: "null"})")
+                    }
+                    return@evaluateJavascript
+                }
+                val (teks, unsurIsi, frameKosong, html) = angka
+                if (LogikaUrl.halamanKosong(lokal, teks, unsurIsi, frameKosong, html)) {
+                    vonisKosong(urlKini, generasi, percobaan,
+                        "teks $teks, unsur berisi $unsurIsi, frame kosong " +
+                            "$frameKosong, HTML $html byte")
                 }
             }
         }, JEDA_PERIKSA_KOSONG_MS)
+    }
+
+    private fun vonisKosong(url: String, generasi: Int, percobaan: Int, rincian: String) {
+        if (percobaan < 2) {
+            periksaHalamanKosong(url, generasi, percobaan + 1)
+            return
+        }
+        tampilkanError(
+            url,
+            "Halaman tampil kosong",
+            "Halaman selesai dimuat tetapi isinya kosong ($rincian). " +
+                "Halaman admin lama bisa gagal render di WebView STB ini. " +
+                "Diagnostik: URL $url, gateway terbaca " +
+                "${GatewayJaringan.baca(requireContext()) ?: "tidak terbaca"}."
+        )
     }
 
     /**
@@ -413,20 +445,14 @@ class TabFragment : Fragment() {
             }
             useWideViewPort = !lokal
             loadWithOverviewMode = !lokal
-            // Host lokal: UA bawaan WebView (halaman admin lama ramah UA
-            // perangkat, bisa menggantung untuk UA desktop modern) dan
-            // tanpa cache (subresource frame lama yang basi bisa menggantung
-            // muatan). Situs umum: UA desktop + cache normal.
-            userAgentString = if (lokal) {
-                userAgentBawaan ?: USER_AGENT_DESKTOP
-            } else {
-                USER_AGENT_DESKTOP
-            }
-            cacheMode = if (lokal) {
-                WebSettings.LOAD_NO_CACHE
-            } else {
-                WebSettings.LOAD_DEFAULT
-            }
+            // UA desktop + cache normal untuk SEMUA host, termasuk lokal.
+            // Bukti perangkat pengguna: admin Tenda tampil utuh di v0.1.4
+            // (UA desktop), lalu putih kosong sejak v0.1.7 mengganti host
+            // lokal ke UA bawaan WebView STB tua + LOAD_NO_CACHE. Jangan
+            // diulang: varian mobile/frameset lama yang disajikan ke UA
+            // perangkat gagal render di WebView ini.
+            userAgentString = USER_AGENT_DESKTOP
+            cacheMode = WebSettings.LOAD_DEFAULT
         }
         // Cookie selalu diterima; pihak ketiga mengikuti pengaturan, dan
         // untuk LAN dipaksa nyala (sesi login router membutuhkannya).
@@ -644,7 +670,12 @@ class TabFragment : Fragment() {
             // pengawas. onPageFinished basi (muatan sebelumnya, halaman
             // error about:blank) tidak boleh membatalkannya — itulah
             // sebab pengawas tak pernah menembak di perangkat.
-            if (url == urlDiawasi) {
+            // Redirect HTTP/meta sesama host (mis. / ke /index.htm) bisa
+            // selesai dengan URL akhir yang beda dari yang diawasi tanpa
+            // onPageStarted perantara; itu tetap selesai muatan ini.
+            if (urlDiawasi != null &&
+                (url == urlDiawasi || LogikaUrl.satuHost(url, urlDiawasi))
+            ) {
                 hentikanPengawas()
                 periksaHalamanKosong(url, generasiMuatan)
             }
@@ -851,6 +882,28 @@ class TabFragment : Fragment() {
         private const val ARG_URL = "url"
         private const val BATAS_MUAT_MS = 20_000L
         private const val JEDA_PERIKSA_KOSONG_MS = 4_000L
+        private const val BATAS_EVALUATE_MS = 2_000L
+
+        // Hitung teks terlihat dokumen utama + frame se-origin (rekursif),
+        // unsur yang benar-benar berisi, dan frame yang kosong. Frame
+        // beda-origin yang tak bisa dibaca dihitung berisi (jangan salah
+        // vonis halaman yang isinya memang dari origin lain).
+        private const val JS_PERIKSA_ISI =
+            "(function(){var teks=0,isi=0,kosong=0;" +
+                "function jalan(d){try{" +
+                "if(d.body&&d.body.innerText)teks+=d.body.innerText.trim().length;" +
+                "isi+=d.querySelectorAll('video,canvas,img').length;" +
+                "var f=d.querySelectorAll('frame,iframe');" +
+                "for(var i=0;i<f.length;i++){var sebelum=teks;" +
+                "try{var fd=f[i].contentDocument;" +
+                "if(fd)jalan(fd);else isi++;" +
+                "}catch(e){isi++;}" +
+                "if(teks===sebelum)kosong++;}" +
+                "}catch(e){isi++;}}" +
+                "jalan(document);" +
+                "var html=document.documentElement?" +
+                "document.documentElement.innerHTML.length:0;" +
+                "return teks+','+isi+','+kosong+','+html;})()"
         private const val USER_AGENT_DESKTOP =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"

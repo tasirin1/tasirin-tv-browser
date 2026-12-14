@@ -190,6 +190,38 @@ class LogikaUrlTest {
     }
 
     @Test
+    fun redirectSesamaHostLokalDikenali() {
+        // Admin router / ke /index.htm: satu host, jangan ditelan penjaga.
+        assertTrue(LogikaUrl.satuHost("http://192.168.0.1/index.htm", "http://192.168.0.1/"))
+        assertFalse(LogikaUrl.satuHost("http://192.168.0.1/", "http://192.168.1.1/"))
+        assertFalse(LogikaUrl.satuHost("https://contoh.com/", null))
+    }
+
+    @Test
+    fun framesetLokalKosongDivonisKosong() {
+        // Frameset admin gagal render: teks 0, frame ada tapi kosong,
+        // HTML frameset jauh di atas 300 byte. Pemeriksa lama menuntut
+        // unsur 0 dan HTML < 300 sehingga tak pernah memvonis ini.
+        assertTrue(LogikaUrl.halamanKosong(
+            lokal = true, teks = 0, unsurIsi = 0, frameKosong = 3, html = 1200
+        ))
+        // Frame yang benar-benar berisi teks bukan halaman kosong.
+        assertFalse(LogikaUrl.halamanKosong(
+            lokal = true, teks = 120, unsurIsi = 0, frameKosong = 1, html = 1200
+        ))
+        assertFalse(LogikaUrl.halamanKosong(
+            lokal = true, teks = 0, unsurIsi = 2, frameKosong = 0, html = 1200
+        ))
+        // Situs umum tetap konservatif: HTML besar tanpa teks belum divonis.
+        assertFalse(LogikaUrl.halamanKosong(
+            lokal = false, teks = 0, unsurIsi = 0, frameKosong = 0, html = 5000
+        ))
+        assertTrue(LogikaUrl.halamanKosong(
+            lokal = false, teks = 0, unsurIsi = 0, frameKosong = 0, html = 100
+        ))
+    }
+
+    @Test
     fun mesinCariDikenali() {
         assertTrue(LogikaUrl.domainMesinCari("https://www.google.com/search?q=x"))
         assertFalse(LogikaUrl.domainMesinCari("https://contoh.com"))

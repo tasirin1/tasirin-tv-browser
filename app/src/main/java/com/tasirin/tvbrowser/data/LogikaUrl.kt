@@ -103,6 +103,33 @@ object LogikaUrl {
             (oktet[0] == 169 && oktet[1] == 254)
     }
 
+    /** True bila dua URL satu host persis (redirect sesama host, mis. / ke /index.htm). */
+    fun satuHost(urlA: String?, urlB: String?): Boolean {
+        val a = host(urlA) ?: return false
+        val b = host(urlB) ?: return false
+        return a == b
+    }
+
+    /**
+     * Vonis halaman selesai-tapi-putih dari hasil pemeriksaan isi dokumen.
+     * [teks] = panjang teks terlihat (dokumen utama + frame se-origin),
+     * [unsurIsi] = unsur yang benar-benar berisi (video/canvas/gambar/
+     * frame berteks), [frameKosong] = frame yang ada tapi isinya kosong,
+     * [html] = panjang HTML dokumen utama.
+     *
+     * Frameset admin lama yang gagal render punya frame + HTML > 300 byte
+     * walau layarnya putih total, jadi untuk host lokal frame kosong tidak
+     * dihitung isi dan panjang HTML tidak menyelamatkannya. Situs umum
+     * tetap konservatif (hanya HTML nyaris kosong) supaya aplikasi web
+     * yang lambat menggambar tidak diganti halaman error.
+     */
+    fun halamanKosong(
+        lokal: Boolean, teks: Int, unsurIsi: Int, frameKosong: Int, html: Int
+    ): Boolean {
+        if (teks > 0 || unsurIsi > 0) return false
+        return if (lokal) true else html < 300
+    }
+
     /** True bila URL menunjuk perangkat lokal/LAN. */
     fun urlLokal(url: String?): Boolean = hostLokal(host(url))
 

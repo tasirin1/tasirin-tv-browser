@@ -30,6 +30,9 @@ class PopupGuard(private val prefs: Prefs) {
         ) {
             return Keputusan.Izinkan
         }
+        // Redirect sesama host (mis. admin router / ke /index.htm) bukan
+        // pop-up, jangan pernah ditelan penjaga.
+        if (LogikaUrl.satuHost(urlTujuan, urlHalamanSekarang)) return Keputusan.Izinkan
         // Perangkat lokal/LAN (router dll.) selalu boleh, bukan pop-up.
         if (LogikaUrl.urlLokal(urlTujuan)) return Keputusan.Izinkan
         val domain = LogikaUrl.domainInduk(LogikaUrl.host(urlTujuan))
