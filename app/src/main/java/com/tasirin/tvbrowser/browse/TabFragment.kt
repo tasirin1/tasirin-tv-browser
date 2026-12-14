@@ -183,7 +183,10 @@ class TabFragment : Fragment() {
             if (webView.canGoForward()) webView.goForward()
         }
         tampilan.findViewById<ImageButton>(R.id.tombolMuatUlang).setOnClickListener {
-            webView.reload()
+            // Lewat muat() supaya arahan domain router + pengawas ikut jalan;
+            // reload() mentah melewati keduanya.
+            val url = webView.url
+            if (url != null && url != "about:blank") muat(url) else webView.reload()
         }
         tampilan.findViewById<ImageButton>(R.id.tombolBeranda).setOnClickListener {
             (activity as? BrowseActivity)?.keBeranda()
@@ -237,6 +240,12 @@ class TabFragment : Fragment() {
         )
         val tujuan = if (prefs.paksaHttps) LogikaUrl.paksaHttps(diarahkan) else diarahkan
         if (tujuan != url && ::kolomUrl.isInitialized) kolomUrl.setText(tujuan)
+        // Muatan baru: bendera error lama dan progres basi halaman
+        // sebelumnya tidak boleh menelan pengawas muatan ini. Tanpa ini,
+        // sesudah satu halaman error, muatan berikutnya yang menggantung
+        // (mis. DNS tplinkwifi.net) tak pernah menampilkan error.
+        menampilkanError = false
+        progresTerakhir = 0
         sesuaikanUntukHost(tujuan)
         // Muatan baru dari pengguna = tenggat pengawas baru.
         mulaiPengawas(tujuan, tenggatBaru = true)
@@ -251,14 +260,19 @@ class TabFragment : Fragment() {
     private val penangan = Handler(Looper.getMainLooper())
     private var urlDiawasi: String? = null
     private var tenggatPengawas = 0L
+
+    // Progres muatan yang SEDANG diawasi, di-reset tiap muat(). Jangan
+    // memakai webView.progress langsung: nilainya masih 100 dari halaman
+    // sebelumnya selama muatan baru belum bergerak (mis. DNS menggantung),
+    // sehingga pengawas mengira halaman sudah selesai dan diam saja.
+    private var progresTerakhir = 0
     private val pengawasMenggantung = Runnable {
         val url = urlDiawasi ?: return@Runnable
         urlDiawasi = null
         tenggatPengawas = 0L
         if (!::webView.isInitialized || menampilkanError) return@Runnable
-        if (webView.progress >= 100) return@Runnable
+        if (progresTerakhir >= 100) return@Runnable
         val urlAkhir = webView.url ?: url
-        val progresTerakhir = webView.progress
         webView.stopLoading()
         progres.visibility = View.GONE
         tampilkanError(
@@ -687,6 +701,7 @@ class TabFragment : Fragment() {
 
     private inner class KlienChrome : WebChromeClient() {
         override fun onProgressChanged(view: WebView, newProgress: Int) {
+            progresTerakhir = newProgress
             if (newProgress >= 100) hentikanPengawas()
             progres.progress = newProgress
             progres.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE

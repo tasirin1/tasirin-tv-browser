@@ -5,6 +5,22 @@ Semua perubahan penting dicatat di sini. Format mengikuti
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-14
+
+### Fixed
+
+- Ketik `tplinkwifi.net` masih menggantung "Opening..." di v0.1.7 padahal
+  `http://192.168.0.1/index.htm` (admin Tenda) terbuka. Dua akar:
+  (1) gateway dibaca dari `activeNetwork` — bila VPN aktif, itu jaringan
+  VPN dan domain router diarahkan ke alamat ujung terowongan yang
+  menggantung, bukan router sungguhan; kini semua jaringan diperiksa,
+  VPN dilewati, Wi-Fi/Ethernet didahulukan. (2) Pengawas muatan
+  menggantung tertipu progres basi: `webView.progress` masih 100 dari
+  halaman sebelumnya selama muatan baru belum bergerak, dan bendera
+  halaman error lama tak di-reset — pengawas diam saja. Kini progres
+  dilacak per muatan dan di-reset tiap `muat()`, bendera error di-reset,
+  dan tombol muat ulang lewat `muat()` (arahan + pengawas ikut jalan).
+
 ## [0.1.7] - 2026-12-14
 
 ### Fixed

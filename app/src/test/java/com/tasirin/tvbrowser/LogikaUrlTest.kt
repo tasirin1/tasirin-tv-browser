@@ -168,6 +168,20 @@ class LogikaUrlTest {
     }
 
     @Test
+    fun ketikanTplinkwifiSampaiKeGateway() {
+        // Rantai persis bilah alamat/layar awal: normalisasi lalu arahan.
+        fun rantai(ketikan: String, gateway: String?) =
+            LogikaUrl.arahkanDomainRouter(
+                LogikaUrl.normalisasi(ketikan, "google"), gateway
+            )
+        assertEquals("http://192.168.0.1/", rantai("tplinkwifi.net", "192.168.0.1"))
+        assertEquals("http://192.168.0.1/", rantai("www.tplinkwifi.net", "192.168.0.1"))
+        assertEquals("http://192.168.0.1/", rantai("TPLINKWIFI.NET", "192.168.0.1"))
+        assertEquals("http://192.168.0.1/", rantai("http://tplinkwifi.net", null))
+        assertEquals("http://192.168.0.1/", rantai("https://tplinkwifi.net/", null))
+    }
+
+    @Test
     fun pesanErrorSslJelas() {
         assertTrue(LogikaUrl.pesanErrorSsl(3).contains("tidak dipercaya"))
         assertTrue(LogikaUrl.pesanErrorSsl(1).contains("kedaluwarsa"))
