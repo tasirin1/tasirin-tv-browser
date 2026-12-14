@@ -33,7 +33,9 @@ object LogikaUrl {
         }
         // IP lokal / localhost / nama .local: perangkat LAN umumnya hanya
         // http (router, STB) — jangan dipaksa https.
-        if (!teks.contains(' ') && hostLokal(teks.substringBefore('/').substringBefore(':'))) {
+        if (!teks.contains(' ') && (teks.contains('.') || teks.contains(':')) &&
+            hostLokal(teks.substringBefore('/').substringBefore(':'))
+        ) {
             return "http://$teks"
         }
         // Terlihat seperti domain (ada titik, tanpa spasi) → anggap alamat.
