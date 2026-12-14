@@ -168,6 +168,14 @@ class LogikaUrlTest {
     }
 
     @Test
+    fun pesanErrorSslJelas() {
+        assertTrue(LogikaUrl.pesanErrorSsl(3).contains("tidak dipercaya"))
+        assertTrue(LogikaUrl.pesanErrorSsl(1).contains("kedaluwarsa"))
+        assertTrue(LogikaUrl.pesanErrorSsl(2).contains("tidak cocok"))
+        assertTrue(LogikaUrl.pesanErrorSsl(99).contains("99"))
+    }
+
+    @Test
     fun mesinCariDikenali() {
         assertTrue(LogikaUrl.domainMesinCari("https://www.google.com/search?q=x"))
         assertFalse(LogikaUrl.domainMesinCari("https://contoh.com"))

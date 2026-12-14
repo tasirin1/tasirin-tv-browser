@@ -592,36 +592,54 @@ class TabFragment : Fragment() {
             error: SslError
         ) {
             val url = error.url ?: view.url ?: ""
-            if (LogikaUrl.urlLokal(url)) {
-                hentikanPengawas()
-                // Perangkat LAN sering sertifikat self-signed: tanya pengguna,
-                // jangan diam-diam gagal jadi halaman putih.
-                AlertDialog.Builder(requireContext())
-                    .setTitle("Sertifikat perangkat lokal tidak tepercaya")
-                    .setMessage(
-                        "$url memakai sertifikat SSL yang tidak bisa " +
-                            "diverifikasi (umum di router/perangkat LAN). Lanjut?"
-                    )
-                    .setPositiveButton("Lanjut") { _, _ ->
-                        handler.proceed()
-                        mulaiPengawas(url)
-                    }
-                    .setNegativeButton(R.string.batal) { _, _ ->
-                        handler.cancel()
-                        tampilkanError(
-                            url, "Koneksi SSL dibatalkan",
-                            "Sertifikat tidak tepercaya dan pengguna membatalkan."
-                        )
-                    }
-                    .setOnCancelListener { handler.cancel() }
-                    .show()
-            } else {
-                handler.cancel()
-                tampilkanError(
-                    url, "Sertifikat SSL bermasalah",
-                    "Koneksi dihentikan demi keamanan (error SSL ${error.primaryError})."
-                )
+            val host = LogikaUrl.host(url) ?: url
+            // Host yang sudah pernah diizinkan pengguna: lanjut tanpa
+            // ditanya berulang. Selain itu JANGAN proceed diam-diam.
+            if (prefs.sslDiizinkan(host)) {
+                handler.proceed()
+                return
             }
+            // Dialog menunggu pengguna: jangan dipotong pengawas menggantung.
+            hentikanPengawas()
+            val lokal = LogikaUrl.urlLokal(url)
+            val sebab = LogikaUrl.pesanErrorSsl(error.primaryError)
+            AlertDialog.Builder(requireContext())
+                .setTitle("Sertifikat SSL bermasalah")
+                .setMessage(
+                    "Host: $host\n$sebab (error SSL ${error.primaryError})\n\n" +
+                        (if (lokal) {
+                            "Umum di router/perangkat LAN bersertifikat " +
+                                "self-signed. "
+                        } else {
+                            "Di STB lama ini sering karena gudang " +
+                                "sertifikatnya sudah tua. "
+                        }) +
+                        "Peringatan: bila lanjut, koneksi ke host ini bisa " +
+                        "disadap atau dipalsukan pihak lain. Pilihanmu " +
+                        "diingat untuk host ini."
+                )
+                .setPositiveButton("Lanjut") { _, _ ->
+                    prefs.izinkanSsl(host)
+                    handler.proceed()
+                    mulaiPengawas(url)
+                }
+                .setNegativeButton(R.string.batal) { _, _ ->
+                    handler.cancel()
+                    tampilkanError(
+                        url, "Sertifikat SSL bermasalah",
+                        "$sebab Koneksi dihentikan demi keamanan " +
+                            "(error SSL ${error.primaryError})."
+                    )
+                }
+                .setOnCancelListener {
+                    handler.cancel()
+                    tampilkanError(
+                        url, "Sertifikat SSL bermasalah",
+                        "$sebab Koneksi dihentikan demi keamanan " +
+                            "(error SSL ${error.primaryError})."
+                    )
+                }
+                .show()
         }
     }
 

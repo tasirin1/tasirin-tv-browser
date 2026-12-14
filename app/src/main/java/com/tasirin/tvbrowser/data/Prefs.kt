@@ -36,8 +36,19 @@ class Prefs(context: Context) {
         sp.edit().putStringSet(KUNCI_IZIN, izin).putStringSet(KUNCI_BLOKIR, blokir).apply()
     }
 
+    /** Host yang sertifikat SSL bermasalahnya sudah diizinkan pengguna. */
+    fun sslDiizinkan(host: String): Boolean =
+        sp.getStringSet(KUNCI_SSL, emptySet())?.contains(host) == true
+
+    fun izinkanSsl(host: String) {
+        val set = (sp.getStringSet(KUNCI_SSL, emptySet()) ?: emptySet()).toMutableSet()
+        set.add(host)
+        sp.edit().putStringSet(KUNCI_SSL, set).apply()
+    }
+
     companion object {
         private const val KUNCI_IZIN = "domain_selalu_izinkan"
         private const val KUNCI_BLOKIR = "domain_selalu_blokir"
+        private const val KUNCI_SSL = "host_ssl_diizinkan"
     }
 }

@@ -5,6 +5,18 @@ Semua perubahan penting dicatat di sini. Format mengikuti
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-14
+
+### Fixed
+
+- Error SSL situs umum (mis. dnsleaktest.com, error 3 SSL_UNTRUSTED di STB
+  Android 6 bergudang CA tua) tidak lagi langsung dihentikan: kini dialog
+  peringatan jelas berisi host, jenis error Bahasa Indonesia, dan risiko
+  koneksi bisa disadap, dengan pilihan Lanjut/Batal. Lanjut diingat per
+  host (SharedPreferences) supaya tak ditanya berulang; Batal menampilkan
+  halaman error seperti sebelumnya. Tidak ada proceed diam-diam tanpa
+  persetujuan pengguna, dan dialog SSL tidak dipotong pengawas menggantung.
+
 ## [0.1.4] - 2026-12-14
 
 ### Fixed

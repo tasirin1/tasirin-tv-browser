@@ -178,6 +178,24 @@ object LogikaUrl {
         else -> "Error WebView kode $kode."
     }
 
+    /**
+     * Penjelasan Bahasa Indonesia untuk kode error SSL
+     * (SslError.SSL_*): 0 belum valid, 1 kedaluwarsa, 2 nama host tidak
+     * cocok, 3 tidak tepercaya, 4 tanggal tidak valid, 5 otoritas tidak
+     * tepercaya. Di STB Android 6 gudang CA tua, kode 3/5 umum untuk situs
+     * modern — pengguna yang memutuskan lanjut, bukan diam-diam diteruskan.
+     */
+    fun pesanErrorSsl(kode: Int): String = when (kode) {
+        0 -> "Sertifikat belum berlaku (tanggal mulai di masa depan)."
+        1 -> "Sertifikat sudah kedaluwarsa."
+        2 -> "Nama host tidak cocok dengan sertifikat."
+        3 -> "Sertifikat tidak dipercaya perangkat ini (gudang sertifikat " +
+            "STB lama mungkin sudah tua)."
+        4 -> "Tanggal sertifikat tidak valid."
+        5 -> "Otoritas penerbit sertifikat tidak dipercaya perangkat ini."
+        else -> "Error SSL kode $kode."
+    }
+
     private fun lolosHtml(teks: String): String = teks
         .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         .replace("\"", "&quot;")
