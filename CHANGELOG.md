@@ -5,6 +5,18 @@ Semua perubahan penting dicatat di sini. Format mengikuti
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-14
+
+### Fixed
+
+- Pengawas muatan menggantung kini benar-benar menembak: tenggat 20 detik
+  dihitung dari muat pertama, `onPageStarted` redirect berantai (halaman
+  admin router tplinkwifi.net yang masih menggantung di "Opening...") hanya
+  memperbarui URL yang diawasi dan tidak lagi me-reset timer tanpa batas.
+  Halaman error pengawas kini berisi diagnostik: URL awal, URL akhir,
+  progres terakhir, dan gateway yang terbaca — membedakan gateway salah
+  arah vs halaman routernya sendiri yang menggantung.
+
 ## [0.1.5] - 2026-12-14
 
 ### Fixed

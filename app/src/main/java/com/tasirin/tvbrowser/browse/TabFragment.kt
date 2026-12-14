@@ -232,6 +232,8 @@ class TabFragment : Fragment() {
         val tujuan = if (prefs.paksaHttps) LogikaUrl.paksaHttps(diarahkan) else diarahkan
         if (tujuan != url && ::kolomUrl.isInitialized) kolomUrl.setText(tujuan)
         sesuaikanUntukHost(tujuan)
+        // Muatan baru dari pengguna = tenggat pengawas baru.
+        mulaiPengawas(tujuan, tenggatBaru = true)
         webView.loadUrl(tujuan)
     }
 
@@ -242,33 +244,53 @@ class TabFragment : Fragment() {
     // tidak diganggu: keduanya berjalan sesudah halaman selesai dimuat.
     private val penangan = Handler(Looper.getMainLooper())
     private var urlDiawasi: String? = null
+    private var tenggatPengawas = 0L
     private val pengawasMenggantung = Runnable {
         val url = urlDiawasi ?: return@Runnable
         urlDiawasi = null
+        tenggatPengawas = 0L
         if (!::webView.isInitialized || menampilkanError) return@Runnable
         if (webView.progress >= 100) return@Runnable
+        val urlAkhir = webView.url ?: url
+        val progresTerakhir = webView.progress
         webView.stopLoading()
         progres.visibility = View.GONE
         tampilkanError(
-            url,
+            urlAkhir,
             "Halaman terlalu lama dimuat",
             "Muatan tidak selesai dalam ${BATAS_MUAT_MS / 1000} detik " +
                 "(menggantung). Server mungkin tidak menjawab, atau nama " +
                 "host tidak ter-resolve di jaringan ini. Untuk router, " +
-                "coba buka alamat IP-nya langsung, mis. 192.168.0.1."
+                "coba buka alamat IP-nya langsung, mis. 192.168.0.1.\n" +
+                "Diagnostik: URL awal $url, URL akhir $urlAkhir, " +
+                "progres terakhir $progresTerakhir%, gateway terbaca " +
+                "${GatewayJaringan.baca(requireContext()) ?: "tidak terbaca"}."
         )
     }
 
-    private fun mulaiPengawas(url: String) {
-        hentikanPengawas()
+    /**
+     * Tenggat dihitung dari muat PERTAMA. onPageStarted redirect berantai
+     * (halaman admin router sering begitu) hanya memperbarui URL yang
+     * diawasi, TIDAK me-reset timer — kalau di-reset, pengawas tak pernah
+     * menembak dan halaman menggantung selamanya di "Opening...".
+     */
+    private fun mulaiPengawas(url: String, tenggatBaru: Boolean = false) {
         if (url == "about:blank") return
+        val sekarang = android.os.SystemClock.uptimeMillis()
+        if (!tenggatBaru && urlDiawasi != null && tenggatPengawas > sekarang) {
+            urlDiawasi = url
+            return
+        }
+        penangan.removeCallbacks(pengawasMenggantung)
         urlDiawasi = url
+        tenggatPengawas = sekarang + BATAS_MUAT_MS
         penangan.postDelayed(pengawasMenggantung, BATAS_MUAT_MS)
     }
 
     private fun hentikanPengawas() {
         penangan.removeCallbacks(pengawasMenggantung)
         urlDiawasi = null
+        tenggatPengawas = 0L
     }
 
     /**
