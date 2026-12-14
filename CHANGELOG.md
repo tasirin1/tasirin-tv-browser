@@ -5,6 +5,23 @@ Semua perubahan penting dicatat di sini. Format mengikuti
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-12-14
+
+### Fixed
+
+- Tangkapan layar STB pengguna v0.1.12: diagnostik akhir "Server
+  menjawab error 403" (jalur dicoba otomatis `/`, `/index.htm`,
+  `/login.htm`) dan error JS halaman akar tidak tampil, karena vonis
+  akhir datang dari jalur HTTP error, bukan halaman kosong. Bukti akar
+  final hilang tertimpa rantai cadangan. Kini diagnostik akhir apa pun
+  untuk host lokal (halaman kosong, error HTTP, pengawas menggantung)
+  wajib menyertakan error JS terakhir bila ada
+  (`LogikaUrl.sisipanErrorJsLokal`). Rantai `.htm` tidak lagi
+  mengaburkan: halaman akar kosong yang disertai error JS langsung
+  divonis diagnostik kosong + error JS tanpa mencoba `.htm`
+  (`LogikaUrl.jalurAdminSesudahKosong`); cadangan `.htm` hanya untuk
+  akar kosong tanpa error JS sama sekali.
+
 ## [0.1.12] - 2026-12-14
 
 ### Fixed

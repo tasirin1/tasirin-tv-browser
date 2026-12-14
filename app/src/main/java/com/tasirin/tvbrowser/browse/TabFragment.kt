@@ -305,7 +305,8 @@ class TabFragment : Fragment() {
                 "coba buka alamat IP-nya langsung, mis. 192.168.0.1.\n" +
                 "Diagnostik: URL awal $url, URL akhir $urlAkhir, " +
                 "progres terakhir $progresTerakhir%, gateway terbaca " +
-                "${GatewayJaringan.baca(requireContext()) ?: "tidak terbaca"}."
+                "${GatewayJaringan.baca(requireContext()) ?: "tidak terbaca"}." +
+                LogikaUrl.sisipanErrorJsLokal(urlAkhir, errorJsTerakhir)
         )
     }
 
@@ -445,9 +446,16 @@ class TabFragment : Fragment() {
      * kemungkinan tidak menolong di sana — error JS konsol yang ditangkap
      * adalah bukti sebabnya, bukan jalur .htm.
      */
-    private fun cobaJalurAdminBerikutnya(url: String): Boolean {
-        val berikut = LogikaUrl.jalurAdminBerikutnya(url, jalurAdminDicoba)
-            ?: return false
+    private fun cobaJalurAdminBerikutnya(
+        url: String, sesudahKosong: Boolean = false
+    ): Boolean {
+        // Sesudah vonis kosong: ada error JS = sebab terbukti di akar,
+        // langsung diagnostik; rantai .htm hanya bila tanpa error JS.
+        val berikut = if (sesudahKosong) {
+            LogikaUrl.jalurAdminSesudahKosong(url, jalurAdminDicoba, errorJsTerakhir)
+        } else {
+            LogikaUrl.jalurAdminBerikutnya(url, jalurAdminDicoba)
+        } ?: return false
         jalurAdminDicoba.add(LogikaUrl.jalur(url))
         muat(berikut, rantaiAdmin = true)
         return true
@@ -465,7 +473,7 @@ class TabFragment : Fragment() {
             periksaHalamanKosong(url, generasi, percobaan + 1)
             return
         }
-        if (cobaJalurAdminBerikutnya(url)) return
+        if (cobaJalurAdminBerikutnya(url, sesudahKosong = true)) return
         val dicoba = jalurAdminSudahDicoba(url)
         val lokal = LogikaUrl.urlLokal(url)
         tampilkanError(
@@ -776,7 +784,8 @@ class TabFragment : Fragment() {
                         " Jalur admin yang sudah dicoba otomatis: $dicoba."
                     } else {
                         ""
-                    })
+                    }) +
+                    LogikaUrl.sisipanErrorJsLokal(url, errorJsTerakhir)
             )
         }
 
@@ -804,7 +813,8 @@ class TabFragment : Fragment() {
                             " Jalur admin yang sudah dicoba otomatis: $dicoba."
                         } else {
                             ""
-                        })
+                        }) +
+                        LogikaUrl.sisipanErrorJsLokal(url, errorJsTerakhir)
                 )
             }
         }

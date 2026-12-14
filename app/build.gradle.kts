@@ -13,8 +13,8 @@ android {
         // Android 6 (STB B860H) ke atas.
         minSdk = 23
         targetSdk = 34
-        versionCode = 13
-        versionName = "0.1.12"
+        versionCode = 14
+        versionName = "0.1.13"
     }
 
     buildTypes {

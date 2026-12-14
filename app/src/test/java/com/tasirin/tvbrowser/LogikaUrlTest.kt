@@ -310,6 +310,48 @@ class LogikaUrlTest {
     }
 
     @Test
+    fun errorJsTidakHilangDariDiagnostikAkhir() {
+        val error = "Uncaught SyntaxError: Unexpected token . (app.js:1)"
+        // Diagnostik akhir lokal (kosong/HTTP/pengawas) menyertakan error JS.
+        assertEquals(
+            " Error JS terakhir: $error",
+            LogikaUrl.sisipanErrorJsLokal("http://192.168.0.1/login.htm", error)
+        )
+        // Tanpa error JS tidak ada sisipan; situs umum tidak disisipi.
+        assertEquals("", LogikaUrl.sisipanErrorJsLokal("http://192.168.0.1/", null))
+        assertEquals("", LogikaUrl.sisipanErrorJsLokal("https://contoh.com/", error))
+        assertTrue(LogikaUrl.errorJsSintaks(error))
+        assertFalse(LogikaUrl.errorJsSintaks("TypeError: x is not a function"))
+        assertFalse(LogikaUrl.errorJsSintaks(null))
+    }
+
+    @Test
+    fun akarKosongDenganErrorJsTidakCobaHtm() {
+        val sintaks = "Uncaught SyntaxError: Unexpected token . (app.js:1)"
+        // Akar kosong + error JS: sebab terbukti, langsung diagnostik.
+        assertEquals(
+            null,
+            LogikaUrl.jalurAdminSesudahKosong(
+                "http://192.168.0.1/", emptySet(), sintaks
+            )
+        )
+        // Error JS non-sintaks pun menahan rantai .htm.
+        assertEquals(
+            null,
+            LogikaUrl.jalurAdminSesudahKosong(
+                "http://192.168.0.1/", emptySet(), "TypeError: gagal"
+            )
+        )
+        // Akar kosong tanpa error JS: cadangan .htm tetap jalan.
+        assertEquals(
+            "http://192.168.0.1/index.htm",
+            LogikaUrl.jalurAdminSesudahKosong(
+                "http://192.168.0.1/", emptySet(), null
+            )
+        )
+    }
+
+    @Test
     fun mesinCariDikenali() {
         assertTrue(LogikaUrl.domainMesinCari("https://www.google.com/search?q=x"))
         assertFalse(LogikaUrl.domainMesinCari("https://contoh.com"))

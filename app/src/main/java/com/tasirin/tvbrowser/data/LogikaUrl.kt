@@ -195,6 +195,43 @@ object LogikaUrl {
         return if (utuh.length <= 400) utuh else utuh.take(397) + "..."
     }
 
+    /** True bila error JS adalah error sintaks (bukti skrip terlalu modern). */
+    fun errorJsSintaks(errorJs: String?): Boolean {
+        val e = errorJs?.lowercase() ?: return false
+        return listOf(
+            "syntaxerror", "unexpected token", "unexpected identifier",
+            "unexpected reserved", "invalid or unexpected"
+        ).any { it in e }
+    }
+
+    /**
+     * Sisipan error JS untuk diagnostik akhir host lokal. Diagnostik
+     * akhir apa pun (halaman kosong, error HTTP, pengawas menggantung)
+     * wajib menyertakannya bila ada: bukti akar halaman SPA admin yang
+     * putih tidak boleh hilang tertimpa vonis akhir rantai cadangan
+     * (bukti perangkat v0.1.12: vonis akhir 403 /login.htm, error JS
+     * halaman akar tidak tampil). Situs umum tidak disisipi.
+     */
+    fun sisipanErrorJsLokal(url: String?, errorJs: String?): String {
+        if (!urlLokal(url) || errorJs.isNullOrBlank()) return ""
+        return " Error JS terakhir: $errorJs"
+    }
+
+    /**
+     * Jalur admin cadangan sesudah halaman lokal divonis kosong. Bila
+     * halaman akar kosong DAN ada error JS (apalagi sintaks), sebabnya
+     * sudah terbukti di akar: langsung diagnostik kosong + error JS,
+     * jangan coba .htm yang hanya mengaburkan bukti (rantai .htm
+     * v0.1.12 berakhir 403 dan error JS akar hilang dari vonis akhir).
+     * Cadangan .htm hanya untuk akar kosong tanpa error JS sama sekali.
+     */
+    fun jalurAdminSesudahKosong(
+        url: String, sudahDicoba: Set<String>, errorJs: String?
+    ): String? {
+        if (!errorJs.isNullOrBlank()) return null
+        return jalurAdminBerikutnya(url, sudahDicoba)
+    }
+
     /**
      * Saran jujur untuk halaman lokal yang tampil kosong. Error sintaks JS
      * (mis. "Unexpected token") adalah bukti skrip admin memakai sintaks
@@ -204,12 +241,7 @@ object LogikaUrl {
      * belum terbukti dan saran tidak boleh mengklaim kepastian.
      */
     fun saranHalamanKosongLokal(errorJs: String?): String {
-        val e = errorJs?.lowercase() ?: ""
-        val sintaksModern = listOf(
-            "syntaxerror", "unexpected token", "unexpected identifier",
-            "unexpected reserved", "invalid or unexpected"
-        ).any { it in e }
-        return if (sintaksModern) {
+        return if (errorJsSintaks(errorJs)) {
             "Error JS di atas menunjukkan skrip admin router memakai " +
                 "sintaks yang terlalu modern untuk WebView STB ini; itu " +
                 "tidak bisa ditambal dari browser. Buka halaman admin " +
