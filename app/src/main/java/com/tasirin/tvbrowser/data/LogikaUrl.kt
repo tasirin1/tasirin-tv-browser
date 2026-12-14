@@ -143,11 +143,13 @@ object LogikaUrl {
         }
     }
 
-    // Jalur umum halaman admin router lama, urut dari akar. Halaman akar
-    // "/" admin lama sering hanya berisi skrip pengalih ke /index.htm yang
-    // gagal jalan di WebView Android 6: muatan selesai, teks 0, putih.
-    // Buktinya di perangkat pengguna: "/" kosong (HTML 2240 byte, teks 0)
-    // sedangkan /index.htm manual menampilkan admin utuh.
+    // Jalur umum halaman admin router lama, urut dari akar, sebagai
+    // cadangan umum saja. Koreksi pengguna 2026-12-14: admin TP-Link
+    // WR820N bukan .htm melainkan SPA satu halaman rute hash
+    // (http://192.168.0.1/#networkMap); HTML akar 2240 byte kosong di
+    // WebView STB Android 6 karena JS SPA-nya gagal jalan, jadi jalur
+    // .htm kemungkinan tidak menolong untuk router itu. Tetap dipertahankan
+    // untuk admin lama lain yang memang memakai .htm.
     val JALUR_ADMIN_LAMA = listOf("/", "/index.htm", "/login.htm")
 
     /**
@@ -174,6 +176,49 @@ object LogikaUrl {
         val skema = uri.scheme?.lowercase() ?: "http"
         val port = if (uri.port > 0) ":${uri.port}" else ""
         return "$skema://$hostUrl$port$berikut"
+    }
+
+    /**
+     * Format satu error konsol JS untuk diagnostik: pesan + sumber + baris.
+     * Null bila pesan kosong. Dibatasi panjangnya supaya halaman error
+     * tetap terbaca di TV dan pesan raksasa tidak menenggelamkan sebab lain.
+     */
+    fun formatErrorJs(pesan: String?, sumber: String?, baris: Int): String? {
+        val inti = pesan?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val lokasi = when {
+            !sumber.isNullOrBlank() && baris > 0 -> " ($sumber:$baris)"
+            !sumber.isNullOrBlank() -> " ($sumber)"
+            baris > 0 -> " (baris $baris)"
+            else -> ""
+        }
+        val utuh = inti + lokasi
+        return if (utuh.length <= 400) utuh else utuh.take(397) + "..."
+    }
+
+    /**
+     * Saran jujur untuk halaman lokal yang tampil kosong. Error sintaks JS
+     * (mis. "Unexpected token") adalah bukti skrip admin memakai sintaks
+     * yang tidak dikenal WebView STB lama; itu tidak bisa ditambal polyfill
+     * (polyfill hanya menambah API runtime, bukan sintaks baru), jadi jalan
+     * yang masuk akal membuka admin dari HP. Tanpa error sintaks, sebabnya
+     * belum terbukti dan saran tidak boleh mengklaim kepastian.
+     */
+    fun saranHalamanKosongLokal(errorJs: String?): String {
+        val e = errorJs?.lowercase() ?: ""
+        val sintaksModern = listOf(
+            "syntaxerror", "unexpected token", "unexpected identifier",
+            "unexpected reserved", "invalid or unexpected"
+        ).any { it in e }
+        return if (sintaksModern) {
+            "Error JS di atas menunjukkan skrip admin router memakai " +
+                "sintaks yang terlalu modern untuk WebView STB ini; itu " +
+                "tidak bisa ditambal dari browser. Buka halaman admin " +
+                "router ini dari HP saja."
+        } else {
+            "Kalau halaman admin ini tampil normal di HP, kemungkinan " +
+                "skripnya terlalu modern untuk WebView STB ini; buka dari " +
+                "HP saja untuk mengaturnya."
+        }
     }
 
     /** True bila host adalah domain lokal router yang dikenal. */

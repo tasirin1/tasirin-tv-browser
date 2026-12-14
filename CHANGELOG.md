@@ -5,6 +5,27 @@ Semua perubahan penting dicatat di sini. Format mengikuti
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-12-14
+
+### Fixed
+
+- Koreksi pengguna: alamat admin routernya `http://192.168.0.1/#networkMap`
+  (tangkapan layar HP), bukan `.htm`. Admin TP-Link WR820N adalah SPA satu
+  halaman dengan rute hash; HTML akar 2240 byte kosong di WebView STB
+  Android 6 karena JS SPA-nya gagal jalan, bukan pengalih `.htm`. Jalur
+  `/index.htm`/`/login.htm` v0.1.11 dipertahankan sebagai cadangan umum
+  admin lama lain, tetapi kemungkinan tidak menolong untuk router ini.
+  Kini error konsol JS ditangkap lewat `onConsoleMessage` (level ERROR:
+  pesan + sumber + baris, disimpan per muatan pengguna, tidak hilang
+  tertimpa rantai jalur cadangan) dan ditampilkan di halaman diagnostik
+  kosong sebagai bukti akar. Polyfill API runtime ringan
+  (Object.assign, includes, startsWith/endsWith, Array.from) disuntik
+  hanya untuk host lokal; jujur soal batasnya, polyfill tidak bisa
+  menambal sintaks JS modern yang gagal parse. Bila errornya sintaks,
+  diagnostik menyarankan membuka admin router dari HP. Pengaturan
+  WebView yang membantu sudah ada sebelumnya: DOM storage, database,
+  mixed content khusus lokal, cookie pihak ketiga lokal.
+
 ## [0.1.11] - 2026-12-14
 
 ### Fixed

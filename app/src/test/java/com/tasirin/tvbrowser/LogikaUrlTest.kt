@@ -275,6 +275,41 @@ class LogikaUrlTest {
     }
 
     @Test
+    fun formatErrorJsUntukDiagnostik() {
+        // Pesan + sumber + baris, persis bukti akar SPA admin yang putih.
+        assertEquals(
+            "Uncaught SyntaxError: Unexpected token . (http://192.168.0.1/js/app.js:1)",
+            LogikaUrl.formatErrorJs(
+                "Uncaught SyntaxError: Unexpected token .",
+                "http://192.168.0.1/js/app.js", 1
+            )
+        )
+        assertEquals(
+            "Error biasa",
+            LogikaUrl.formatErrorJs("  Error biasa  ", null, 0)
+        )
+        assertEquals(null, LogikaUrl.formatErrorJs("", "app.js", 3))
+        assertEquals(null, LogikaUrl.formatErrorJs(null, null, 0))
+        // Pesan raksasa dipotong supaya diagnostik tetap terbaca.
+        val panjang = LogikaUrl.formatErrorJs("x".repeat(1000), null, 0)!!
+        assertTrue(panjang.length <= 400)
+        assertTrue(panjang.endsWith("..."))
+    }
+
+    @Test
+    fun saranHalamanKosongJujurSoalSintaksModern() {
+        // Error sintaks = bukti JS terlalu modern, sarankan buka dari HP.
+        val sintaks = LogikaUrl.saranHalamanKosongLokal(
+            "Uncaught SyntaxError: Unexpected token . (app.js:1)"
+        )
+        assertTrue(sintaks.contains("terlalu modern"))
+        assertTrue(sintaks.contains("dari HP"))
+        // Tanpa error sintaks, saran tidak mengklaim kepastian.
+        val belum = LogikaUrl.saranHalamanKosongLokal(null)
+        assertTrue(belum.contains("kemungkinan"))
+    }
+
+    @Test
     fun mesinCariDikenali() {
         assertTrue(LogikaUrl.domainMesinCari("https://www.google.com/search?q=x"))
         assertFalse(LogikaUrl.domainMesinCari("https://contoh.com"))

@@ -17,6 +17,7 @@ import android.view.ViewGroup
 import android.view.animation.AnimationUtils
 import android.view.inputmethod.EditorInfo
 import android.net.http.SslError
+import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.HttpAuthHandler
 import android.webkit.SslErrorHandler
@@ -230,8 +231,19 @@ class TabFragment : Fragment() {
     // tidak loop dan diagnostik bisa menyebut jalur yang sudah dicoba.
     private val jalurAdminDicoba = mutableSetOf<String>()
 
+    // Error konsol JS terakhir pada muatan pengguna ini (pesan + sumber +
+    // baris, sudah diformat LogikaUrl.formatErrorJs). Inilah bukti akar
+    // halaman SPA admin router yang putih: tanpa ini sebabnya hanya
+    // dugaan. Di-reset tiap muat baru dari pengguna; rantai jalur admin
+    // cadangan tidak me-resetnya, supaya error halaman akar tidak hilang
+    // tertimpa percobaan /index.htm yang mungkin 404 tanpa error JS.
+    private var errorJsTerakhir: String? = null
+
     fun muat(url: String, rantaiAdmin: Boolean = false) {
-        if (!rantaiAdmin) jalurAdminDicoba.clear()
+        if (!rantaiAdmin) {
+            jalurAdminDicoba.clear()
+            errorJsTerakhir = null
+        }
         // Domain lokal router diarahkan langsung ke IP gateway: nama seperti
         // tplinkwifi.net hanya hidup bila DNS jaringan mengenalnya, di STB
         // lain muatannya menggantung jadi halaman putih. Bilah alamat
@@ -341,6 +353,7 @@ class TabFragment : Fragment() {
             menampilkanError = false
             progresTerakhir = 0
             jalurAdminDicoba.clear()
+            errorJsTerakhir = null
             target?.let { mulaiPengawas(it, tenggatBaru = true) }
             webView.goBack()
         }
@@ -357,6 +370,7 @@ class TabFragment : Fragment() {
             menampilkanError = false
             progresTerakhir = 0
             jalurAdminDicoba.clear()
+            errorJsTerakhir = null
             target?.let { mulaiPengawas(it, tenggatBaru = true) }
             webView.goForward()
         }
@@ -426,10 +440,10 @@ class TabFragment : Fragment() {
     /**
      * Coba jalur admin lama berikutnya (/index.htm, lalu /login.htm) bila
      * halaman lokal ini kosong/gagal. True bila cadangan dimulai.
-     * Halaman akar "/" admin lama sering hanya skrip pengalih yang gagal
-     * jalan di WebView Android 6 (selesai dimuat, teks 0), sedangkan
-     * /index.htm manual tampil utuh — jadi jangan berhenti di diagnostik
-     * sebelum jalur yang terbukti itu dicoba otomatis, sekali per jalur.
+     * Ini cadangan umum untuk admin lama berbasis .htm; admin TP-Link
+     * WR820N pengguna adalah SPA rute hash (#networkMap), jadi jalur ini
+     * kemungkinan tidak menolong di sana — error JS konsol yang ditangkap
+     * adalah bukti sebabnya, bukan jalur .htm.
      */
     private fun cobaJalurAdminBerikutnya(url: String): Boolean {
         val berikut = LogikaUrl.jalurAdminBerikutnya(url, jalurAdminDicoba)
@@ -453,6 +467,7 @@ class TabFragment : Fragment() {
         }
         if (cobaJalurAdminBerikutnya(url)) return
         val dicoba = jalurAdminSudahDicoba(url)
+        val lokal = LogikaUrl.urlLokal(url)
         tampilkanError(
             url,
             "Halaman tampil kosong",
@@ -460,6 +475,12 @@ class TabFragment : Fragment() {
                 "Halaman admin lama bisa gagal render di WebView STB ini. " +
                 (if (dicoba.isNotEmpty()) {
                     "Jalur admin yang sudah dicoba otomatis: $dicoba. "
+                } else {
+                    ""
+                }) +
+                (errorJsTerakhir?.let { "Error JS terakhir: $it " } ?: "") +
+                (if (lokal) {
+                    LogikaUrl.saranHalamanKosongLokal(errorJsTerakhir) + " "
                 } else {
                     ""
                 }) +
@@ -700,6 +721,13 @@ class TabFragment : Fragment() {
             // reset bendera untuk itu, supaya bilah alamat tetap alamat asli.
             if (url != "about:blank") menampilkanError = false
             sesuaikanUntukHost(url)
+            // Polyfill API runtime ringan khusus host lokal (lihat
+            // JS_POLYFILL_LOKAL): hanya menambah API yang belum ada,
+            // tidak mengubah situs umum. Sintaks JS modern tetap tidak
+            // bisa ditambal dengan cara ini.
+            if (LogikaUrl.urlLokal(url)) {
+                view.evaluateJavascript(JS_POLYFILL_LOKAL, null)
+            }
             mulaiPengawas(url)
         }
 
@@ -883,6 +911,22 @@ class TabFragment : Fragment() {
     }
 
     private inner class KlienChrome : WebChromeClient() {
+        // Tangkap error JS halaman (terutama SPA admin router yang putih
+        // di WebView STB tua): pesan + sumber + baris disimpan per muatan
+        // dan ditampilkan di diagnostik halaman kosong. Tanpa ini sebab
+        // halaman putih hanya dugaan. Hanya level ERROR yang disimpan;
+        // log/warning konsol tidak menimpa bukti errornya.
+        override fun onConsoleMessage(pesanKonsol: ConsoleMessage): Boolean {
+            if (pesanKonsol.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                LogikaUrl.formatErrorJs(
+                    pesanKonsol.message(),
+                    pesanKonsol.sourceId(),
+                    pesanKonsol.lineNumber()
+                )?.let { errorJsTerakhir = it }
+            }
+            return false
+        }
+
         override fun onProgressChanged(view: WebView, newProgress: Int) {
             progresTerakhir = newProgress
             // Progres 100 TIDAK membatalkan pengawas: halaman putih
@@ -942,6 +986,23 @@ class TabFragment : Fragment() {
         private const val BATAS_MUAT_MS = 20_000L
         private const val JEDA_PERIKSA_KOSONG_MS = 4_000L
         private const val BATAS_EVALUATE_MS = 2_000L
+
+        // Polyfill API runtime ES5/ES6 awal yang sering dipakai halaman
+        // admin SPA, disuntik hanya untuk host lokal saat halaman mulai
+        // dimuat. Jujur soal batasnya: ini hanya menambah API yang belum
+        // ada (Object.assign, String/Array includes, startsWith/endsWith,
+        // Array.from sederhana); sintaks modern (mis. optional chaining)
+        // gagal parse sebelum polyfill apa pun bisa jalan, jadi halaman
+        // yang error sintaks tetap tidak akan tampil di WebView STB tua.
+        private const val JS_POLYFILL_LOKAL =
+            "(function(){try{" +
+                "if(!Object.assign){Object.assign=function(t){for(var i=1;i<arguments.length;i++){var s=arguments[i];for(var k in s){if(Object.prototype.hasOwnProperty.call(s,k))t[k]=s[k];}}return t;};}" +
+                "if(!String.prototype.includes){String.prototype.includes=function(x){return this.indexOf(x)!==-1;};}" +
+                "if(!String.prototype.startsWith){String.prototype.startsWith=function(x){return this.indexOf(x)===0;};}" +
+                "if(!String.prototype.endsWith){String.prototype.endsWith=function(x){return this.slice(-x.length)===x;};}" +
+                "if(!Array.prototype.includes){Array.prototype.includes=function(x){return this.indexOf(x)!==-1;};}" +
+                "if(!Array.from){Array.from=function(a){return Array.prototype.slice.call(a);};}" +
+                "}catch(e){}})()"
 
         // Hitung teks terlihat dokumen utama + frame se-origin (rekursif),
         // unsur yang benar-benar berisi, dan frame yang kosong. Frame
