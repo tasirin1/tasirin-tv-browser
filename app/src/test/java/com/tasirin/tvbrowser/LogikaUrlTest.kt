@@ -41,6 +41,32 @@ class LogikaUrlTest {
     }
 
     @Test
+    fun ipLokalHttpApaAdanya() {
+        assertEquals("http://192.168.0.1", LogikaUrl.normalisasi("192.168.0.1", "google"))
+        assertEquals(
+            "http://192.168.0.1:8080/admin",
+            LogikaUrl.normalisasi("192.168.0.1:8080/admin", "google")
+        )
+        assertEquals("http://10.0.0.5", LogikaUrl.normalisasi("10.0.0.5", "google"))
+        assertEquals("http://172.16.0.1", LogikaUrl.normalisasi("172.16.0.1", "google"))
+        assertEquals("http://localhost:8080", LogikaUrl.normalisasi("localhost:8080", "google"))
+        // IP publik tetap https.
+        assertEquals("https://8.8.8.8", LogikaUrl.normalisasi("8.8.8.8", "google"))
+        assertTrue(LogikaUrl.hostLokal("192.168.1.1"))
+        assertFalse(LogikaUrl.hostLokal("contoh.com"))
+        assertFalse(LogikaUrl.hostLokal("172.32.0.1"))
+    }
+
+    @Test
+    fun paksaHttpsLewatiLokal() {
+        assertEquals(
+            "http://192.168.0.1",
+            LogikaUrl.paksaHttps("http://192.168.0.1")
+        )
+        assertEquals("https://contoh.com", LogikaUrl.paksaHttps("http://contoh.com"))
+    }
+
+    @Test
     fun mesinCariDikenali() {
         assertTrue(LogikaUrl.domainMesinCari("https://www.google.com/search?q=x"))
         assertFalse(LogikaUrl.domainMesinCari("https://contoh.com"))

@@ -71,7 +71,9 @@
         android:id="@+id/pointer"
         android:layout_width="28dp"
         android:layout_height="28dp"
+        android:clickable="false"
         android:contentDescription="@null"
+        android:focusable="false"
         android:src="@drawable/ic_pointer"
         android:visibility="gone" />
 </FrameLayout>

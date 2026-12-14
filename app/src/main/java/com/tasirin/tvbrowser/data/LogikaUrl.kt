@@ -25,6 +25,11 @@ object LogikaUrl {
         ) {
             return teks
         }
+        // IP lokal / localhost / nama .local: perangkat LAN umumnya hanya
+        // http (router, STB) — jangan dipaksa https.
+        if (!teks.contains(' ') && hostLokal(teks.substringBefore('/').substringBefore(':'))) {
+            return "http://$teks"
+        }
         // Terlihat seperti domain (ada titik, tanpa spasi) → anggap alamat.
         if (!teks.contains(' ') && teks.contains('.') && !teks.startsWith(".")) {
             return "https://$teks"
@@ -70,7 +75,28 @@ object LogikaUrl {
     fun domainMesinCari(url: String?): Boolean =
         domainInduk(host(url)) in DOMAIN_MESIN_CARI
 
-    /** Naikkan http ke https; URL lain dibiarkan. */
+    /** True bila host adalah alamat lokal/LAN (IP privat, loopback, .local). */
+    fun hostLokal(host: String?): Boolean {
+        val h = host?.lowercase()?.trim('[', ']') ?: return false
+        if (h == "localhost" || h.endsWith(".local")) return true
+        val bagian = h.split('.')
+        if (bagian.size != 4) return false
+        val oktet = bagian.map { it.toIntOrNull() ?: return false }
+        if (oktet.any { it !in 0..255 }) return false
+        return oktet[0] == 10 || oktet[0] == 127 ||
+            (oktet[0] == 192 && oktet[1] == 168) ||
+            (oktet[0] == 172 && oktet[1] in 16..31) ||
+            (oktet[0] == 169 && oktet[1] == 254)
+    }
+
+    /** True bila URL menunjuk perangkat lokal/LAN. */
+    fun urlLokal(url: String?): Boolean = hostLokal(host(url))
+
+    /** Naikkan http ke https; URL lokal/LAN dan URL lain dibiarkan. */
     fun paksaHttps(url: String): String =
-        if (url.startsWith("http://", true)) "https://" + url.substring(7) else url
+        if (url.startsWith("http://", true) && !urlLokal(url)) {
+            "https://" + url.substring(7)
+        } else {
+            url
+        }
 }

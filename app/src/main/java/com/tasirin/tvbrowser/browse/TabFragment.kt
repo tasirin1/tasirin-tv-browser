@@ -358,8 +358,11 @@ class TabFragment : Fragment() {
                 }
             }
             if (prefs.paksaHttps && url.startsWith("http://", true)) {
-                view.loadUrl(LogikaUrl.paksaHttps(url))
-                return true
+                val naik = LogikaUrl.paksaHttps(url)
+                if (naik != url) {
+                    view.loadUrl(naik)
+                    return true
+                }
             }
             // Klik pengguna sungguhan (gesture) selalu diizinkan.
             if (request.hasGesture()) {

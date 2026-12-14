@@ -5,6 +5,17 @@ Semua perubahan penting dicatat di sini. Format mengikuti
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-14
+
+### Fixed
+
+- Kursor pointer sekarang bisa mengklik tombol UI dan bilah alamat:
+  sentuhan palsu disuntikkan ke akar layar (hit-test menjangkau semua
+  tombol), bukan hanya ke WebView.
+- Alamat IP lokal/LAN (192.168.x.x, 10.x, 172.16-31.x, localhost, .local)
+  dibuka via http apa adanya: tidak dipaksa https, tidak diblokir
+  PopupGuard. Contoh: halaman router 192.168.0.1 kini terbuka.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added

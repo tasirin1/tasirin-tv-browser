@@ -30,6 +30,8 @@ class PopupGuard(private val prefs: Prefs) {
         ) {
             return Keputusan.Izinkan
         }
+        // Perangkat lokal/LAN (router dll.) selalu boleh, bukan pop-up.
+        if (LogikaUrl.urlLokal(urlTujuan)) return Keputusan.Izinkan
         val domain = LogikaUrl.domainInduk(LogikaUrl.host(urlTujuan))
             ?: return Keputusan.Izinkan
         if (prefs.domainDiizinkan(domain)) return Keputusan.Izinkan

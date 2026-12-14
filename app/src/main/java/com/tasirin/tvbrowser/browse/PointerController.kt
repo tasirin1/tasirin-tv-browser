@@ -3,6 +3,7 @@ package com.tasirin.tvbrowser.browse
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -125,26 +126,25 @@ class PointerController(
         return true
     }
 
-    /** Suntik sentuhan palsu di posisi ujung pointer ke view aktif. */
+    /**
+     * Suntik sentuhan palsu di posisi ujung pointer ke AKAR layar, supaya
+     * hit-test Android menjangkau tombol UI dan bilah alamat di luar
+     * WebView juga (sebelumnya hanya ke WebView: klik tombol/alamat mati).
+     */
     private fun klik() {
         tampilkan()
         saatKlik()
-        val target = webAktif() ?: return
-        val lokasiAkar = IntArray(2)
-        val lokasiTarget = IntArray(2)
-        akar.getLocationOnScreen(lokasiAkar)
-        target.getLocationOnScreen(lokasiTarget)
-        val sentuhX = lokasiAkar[0] + x - lokasiTarget[0]
-        val sentuhY = lokasiAkar[1] + y - lokasiTarget[1]
         val sekarang = SystemClock.uptimeMillis()
         val turun = MotionEvent.obtain(
-            sekarang, sekarang, MotionEvent.ACTION_DOWN, sentuhX, sentuhY, 0
+            sekarang, sekarang, MotionEvent.ACTION_DOWN, x, y, 0
         )
         val naik = MotionEvent.obtain(
-            sekarang, sekarang + 60, MotionEvent.ACTION_UP, sentuhX, sentuhY, 0
+            sekarang, sekarang + 80, MotionEvent.ACTION_UP, x, y, 0
         )
-        target.dispatchTouchEvent(turun)
-        target.dispatchTouchEvent(naik)
+        turun.source = InputDevice.SOURCE_TOUCHSCREEN
+        naik.source = InputDevice.SOURCE_TOUCHSCREEN
+        akar.dispatchTouchEvent(turun)
+        akar.dispatchTouchEvent(naik)
         turun.recycle()
         naik.recycle()
     }
