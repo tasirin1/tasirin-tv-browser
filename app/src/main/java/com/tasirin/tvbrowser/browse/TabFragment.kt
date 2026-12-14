@@ -132,7 +132,13 @@ class TabFragment : Fragment() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
+    // UA bawaan WebView perangkat, ditangkap sebelum ditimpa UA desktop.
+    // Halaman admin router lama bisa menyajikan varian berbeda (atau
+    // menggantung) untuk UA desktop Chrome modern di WebView STB tua.
+    private var userAgentBawaan: String? = null
+
     private fun aturWebView() {
+        userAgentBawaan = webView.settings.userAgentString
         with(webView.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -309,6 +315,20 @@ class TabFragment : Fragment() {
             }
             useWideViewPort = !lokal
             loadWithOverviewMode = !lokal
+            // Host lokal: UA bawaan WebView (halaman admin lama ramah UA
+            // perangkat, bisa menggantung untuk UA desktop modern) dan
+            // tanpa cache (subresource frame lama yang basi bisa menggantung
+            // muatan). Situs umum: UA desktop + cache normal.
+            userAgentString = if (lokal) {
+                userAgentBawaan ?: USER_AGENT_DESKTOP
+            } else {
+                USER_AGENT_DESKTOP
+            }
+            cacheMode = if (lokal) {
+                WebSettings.LOAD_NO_CACHE
+            } else {
+                WebSettings.LOAD_DEFAULT
+            }
         }
         // Cookie selalu diterima; pihak ketiga mengikuti pengaturan, dan
         // untuk LAN dipaksa nyala (sesi login router membutuhkannya).

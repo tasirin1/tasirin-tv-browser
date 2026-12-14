@@ -5,6 +5,18 @@ Semua perubahan penting dicatat di sini. Format mengikuti
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-14
+
+### Fixed
+
+- Halaman admin router lama (192.168.0.1 WR820N menggantung putih kosong,
+  padahal LAN/http lokal lain seperti remote Download Manager terbuka):
+  host lokal/LAN kini memakai user-agent bawaan WebView perangkat (bukan
+  desktop Chrome 131 — halaman lama bisa menyajikan varian berbeda atau
+  menggantung untuk UA modern) dan cache dimatikan khusus LAN
+  (`LOAD_NO_CACHE`, subresource frame basi bisa menggantung muatan).
+  Situs umum tetap UA desktop + cache normal.
+
 ## [0.1.6] - 2026-12-14
 
 ### Fixed
