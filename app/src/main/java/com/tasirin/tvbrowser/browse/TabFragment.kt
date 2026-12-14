@@ -14,8 +14,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AnimationUtils
 import android.view.inputmethod.EditorInfo
+import android.net.http.SslError
 import android.webkit.CookieManager
+import android.webkit.HttpAuthHandler
+import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
+import android.webkit.WebResourceError
+import android.webkit.WebResourceResponse
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -128,6 +133,14 @@ class TabFragment : Fragment() {
         with(webView.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
+            databaseEnabled = true
+            javaScriptCanOpenWindowsAutomatically = true
+            // Halaman admin router lama sering memuat subresource http dari
+            // halaman https (mixed content); mode longgar hanya dinyalakan
+            // untuk host lokal/LAN di sesuaikanUntukHost(), situs umum tetap
+            // mode kompatibilitas bawaan.
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            textZoom = 100
             setSupportZoom(true)
             builtInZoomControls = true
             displayZoomControls = false
@@ -207,7 +220,44 @@ class TabFragment : Fragment() {
 
     fun muat(url: String) {
         val tujuan = if (prefs.paksaHttps) LogikaUrl.paksaHttps(url) else url
+        sesuaikanUntukHost(tujuan)
         webView.loadUrl(tujuan)
+    }
+
+    /**
+     * Host lokal/LAN (admin router dll.): izinkan mixed content dan matikan
+     * wide-viewport/overview supaya halaman lama berbasis frame tampil ukuran
+     * wajar, bukan menyusut/tergeser keluar layar. Situs umum kembali ke
+     * pengaturan desktop biasa.
+     */
+    private fun sesuaikanUntukHost(url: String) {
+        val lokal = LogikaUrl.urlLokal(url)
+        with(webView.settings) {
+            mixedContentMode = if (lokal) {
+                WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            } else {
+                WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            }
+            useWideViewPort = !lokal
+            loadWithOverviewMode = !lokal
+        }
+        // Cookie selalu diterima; pihak ketiga mengikuti pengaturan, dan
+        // untuk LAN dipaksa nyala (sesi login router membutuhkannya).
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(
+            webView, lokal || prefs.cookiePihakKetiga
+        )
+    }
+
+    private var menampilkanError = false
+
+    /** Tampilkan sebab kegagalan, jangan halaman putih kosong. */
+    private fun tampilkanError(url: String, judul: String, rincian: String) {
+        if (url == "about:blank" || menampilkanError) return
+        menampilkanError = true
+        webView.loadDataWithBaseURL(
+            null, LogikaUrl.htmlError(url, judul, rincian), "text/html", "UTF-8", null
+        )
     }
 
     fun judulTab(): String {
@@ -381,12 +431,131 @@ class TabFragment : Fragment() {
             }
         }
 
+        override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+            super.onPageStarted(view, url, favicon)
+            // Halaman error kita sendiri dimuat sebagai about:blank; jangan
+            // reset bendera untuk itu, supaya bilah alamat tetap alamat asli.
+            if (url != "about:blank") menampilkanError = false
+            sesuaikanUntukHost(url)
+        }
+
         override fun onPageFinished(view: WebView, url: String) {
             super.onPageFinished(view, url)
-            if (!kolomUrl.hasFocus()) kolomUrl.setText(url)
+            if (!kolomUrl.hasFocus() && !menampilkanError) kolomUrl.setText(url)
             cekBintang(url)
             catatRiwayat(url, view.title)
             saatJudulBerubah?.invoke(judulTab())
+        }
+
+        // Tanpa handler ini kegagalan apa pun (DNS, koneksi, timeout) tampil
+        // sebagai halaman putih kosong tanpa keterangan.
+        override fun onReceivedError(
+            view: WebView,
+            request: WebResourceRequest,
+            error: WebResourceError
+        ) {
+            super.onReceivedError(view, request, error)
+            if (!request.isForMainFrame) return
+            val url = request.url.toString()
+            tampilkanError(
+                url,
+                "Halaman gagal dibuka",
+                "${LogikaUrl.pesanError(error.errorCode)} " +
+                    "(kode ${error.errorCode}: ${error.description})"
+            )
+        }
+
+        override fun onReceivedHttpError(
+            view: WebView,
+            request: WebResourceRequest,
+            errorResponse: WebResourceResponse
+        ) {
+            super.onReceivedHttpError(view, request, errorResponse)
+            if (!request.isForMainFrame) return
+            // 401 ditangani dialog login di onReceivedHttpAuthRequest.
+            if (errorResponse.statusCode == 401) return
+            if (errorResponse.statusCode >= 400) {
+                tampilkanError(
+                    request.url.toString(),
+                    "Server menjawab error ${errorResponse.statusCode}",
+                    "HTTP ${errorResponse.statusCode} ${errorResponse.reasonPhrase ?: ""}".trim()
+                )
+            }
+        }
+
+        // Admin router lama memakai HTTP Basic Auth; tanpa handler ini
+        // WebView berhenti di halaman 401 kosong.
+        override fun onReceivedHttpAuthRequest(
+            view: WebView,
+            handler: HttpAuthHandler,
+            host: String,
+            realm: String
+        ) {
+            val konteks = requireContext()
+            val masukanNama = EditText(konteks).apply { hint = "Nama pengguna" }
+            val masukanSandi = EditText(konteks).apply {
+                hint = "Kata sandi"
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                    android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }
+            val wadah = android.widget.LinearLayout(konteks).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(48, 24, 48, 0)
+                addView(masukanNama)
+                addView(masukanSandi)
+            }
+            AlertDialog.Builder(konteks)
+                .setTitle("Login ke $host")
+                .setView(wadah)
+                .setPositiveButton("Masuk") { _, _ ->
+                    handler.proceed(
+                        masukanNama.text.toString(), masukanSandi.text.toString()
+                    )
+                }
+                .setNegativeButton(R.string.batal) { _, _ ->
+                    handler.cancel()
+                    tampilkanError(
+                        view.url ?: "http://$host",
+                        "Login dibatalkan",
+                        "Halaman ini butuh nama pengguna dan kata sandi (HTTP 401)."
+                    )
+                }
+                .setOnCancelListener { handler.cancel() }
+                .show()
+        }
+
+        override fun onReceivedSslError(
+            view: WebView,
+            handler: SslErrorHandler,
+            error: SslError
+        ) {
+            val url = error.url ?: view.url ?: ""
+            if (LogikaUrl.urlLokal(url)) {
+                // Perangkat LAN sering sertifikat self-signed: tanya pengguna,
+                // jangan diam-diam gagal jadi halaman putih.
+                AlertDialog.Builder(requireContext())
+                    .setTitle("Sertifikat perangkat lokal tidak tepercaya")
+                    .setMessage(
+                        "$url memakai sertifikat SSL yang tidak bisa " +
+                            "diverifikasi (umum di router/perangkat LAN). Lanjut?"
+                    )
+                    .setPositiveButton("Lanjut") { _, _ -> handler.proceed() }
+                    .setNegativeButton(R.string.batal) { _, _ ->
+                        handler.cancel()
+                        tampilkanError(
+                            url, "Koneksi SSL dibatalkan",
+                            "Sertifikat tidak tepercaya dan pengguna membatalkan."
+                        )
+                    }
+                    .setOnCancelListener { handler.cancel() }
+                    .show()
+            } else {
+                handler.cancel()
+                tampilkanError(
+                    url, "Sertifikat SSL bermasalah",
+                    "Koneksi dihentikan demi keamanan (error SSL ${error.primaryError})."
+                )
+            }
         }
     }
 

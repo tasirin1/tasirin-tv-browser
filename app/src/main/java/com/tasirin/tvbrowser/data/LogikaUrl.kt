@@ -113,4 +113,64 @@ object LogikaUrl {
         } else {
             url
         }
+
+    /**
+     * Penjelasan Bahasa Indonesia untuk kode error WebView
+     * (WebViewClient.ERROR_*). Kode tak dikenal tetap ditampilkan apa adanya
+     * supaya kegagalan tidak pernah jadi halaman putih tanpa keterangan.
+     */
+    fun pesanError(kode: Int): String = when (kode) {
+        -2 -> "Alamat tidak ditemukan (DNS gagal). Nama host tidak ter-resolve " +
+            "di jaringan ini."
+        -6 -> "Tidak bisa menyambung ke server (koneksi ditolak/gagal)."
+        -7 -> "Koneksi terputus di tengah jalan."
+        -8 -> "Waktu habis menunggu server menjawab (timeout)."
+        -10 -> "Skema alamat tidak didukung."
+        -11 -> "Sertifikat SSL bermasalah."
+        -12 -> "Alamat tidak valid."
+        -13 -> "Berkas tidak ditemukan di server."
+        -14 -> "Terlalu banyak pengalihan (redirect loop)."
+        -15 -> "Terlalu banyak permintaan, coba lagi nanti."
+        -1 -> "Error tidak dikenal dari WebView."
+        else -> "Error WebView kode $kode."
+    }
+
+    private fun lolosHtml(teks: String): String = teks
+        .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        .replace("\"", "&quot;")
+
+    /**
+     * Halaman error yang jelas (judul, sebab, kode, URL, tombol coba lagi)
+     * menggantikan halaman putih kosong saat pemuatan gagal. Untuk host
+     * lokal/router ditambah petunjuk mencoba alamat IP-nya langsung,
+     * karena nama seperti tplinkwifi.net hanya ter-resolve bila DNS
+     * jaringan mengenalnya.
+     */
+    fun htmlError(url: String, judul: String, rincian: String): String {
+        val urlAman = lolosHtml(url)
+        val petunjukLokal = if (urlLokal(url)) {
+            "<p>Ini alamat lokal/router. Kalau nama host-nya tidak " +
+                "ter-resolve, coba buka alamat IP router langsung, " +
+                "mis. <b>192.168.0.1</b> atau <b>192.168.1.1</b>.</p>"
+        } else {
+            ""
+        }
+        return """
+            <!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>${lolosHtml(judul)}</title>
+            <style>body{font-family:sans-serif;background:#10233f;color:#eaf2ff;
+            padding:48px;line-height:1.5}h1{font-size:28px}
+            code{word-break:break-all;color:#9fc3ff}
+            a{display:inline-block;margin-top:16px;padding:12px 28px;
+            background:#1e88e5;color:#fff;border-radius:8px;
+            text-decoration:none;font-size:18px}</style></head>
+            <body><h1>${lolosHtml(judul)}</h1>
+            <p>${lolosHtml(rincian)}</p>
+            <p><code>$urlAman</code></p>
+            $petunjukLokal
+            <a href="$urlAman">Coba lagi</a>
+            </body></html>
+        """.trimIndent()
+    }
 }

@@ -5,6 +5,24 @@ Semua perubahan penting dicatat di sini. Format mengikuti
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-14
+
+### Fixed
+
+- Kegagalan memuat halaman tidak lagi tampil putih kosong tanpa keterangan:
+  `onReceivedError`/`onReceivedHttpError` kini menampilkan halaman error
+  jelas (sebab, kode, URL, tombol Coba lagi). Untuk alamat lokal/router
+  ditambah petunjuk mencoba IP router langsung (mis. 192.168.0.1) bila
+  nama seperti tplinkwifi.net tidak ter-resolve DNS di jaringan itu.
+- Login HTTP Basic Auth admin router lama kini didukung
+  (`onReceivedHttpAuthRequest`): dialog nama pengguna/kata sandi, bukan
+  berhenti di halaman 401 kosong.
+- Error SSL perangkat LAN (sertifikat self-signed router) ditanyakan ke
+  pengguna (Lanjut/Batal); situs umum tetap dihentikan dengan keterangan.
+- Host lokal/LAN: mixed content diizinkan khusus LAN, wide-viewport/
+  overview dimatikan supaya halaman admin lama berbasis frame tampil
+  ukuran wajar, cookie pihak ketiga dipaksa nyala untuk sesi login router.
+
 ## [0.1.2] - 2026-12-14
 
 ### Fixed

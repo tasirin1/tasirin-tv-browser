@@ -79,6 +79,34 @@ class LogikaUrlTest {
     }
 
     @Test
+    fun pesanErrorJelas() {
+        // -2 = ERROR_HOST_LOOKUP (DNS), dugaan utama tplinkwifi.net putih.
+        assertTrue(LogikaUrl.pesanError(-2).contains("DNS"))
+        assertTrue(LogikaUrl.pesanError(-6).contains("menyambung"))
+        assertTrue(LogikaUrl.pesanError(-8).contains("timeout"))
+        assertTrue(LogikaUrl.pesanError(-99).contains("-99"))
+    }
+
+    @Test
+    fun htmlErrorBerisiSebabDanPetunjukLokal() {
+        val html = LogikaUrl.htmlError(
+            "http://tplinkwifi.net", "Halaman gagal dibuka", "DNS gagal"
+        )
+        assertTrue(html.contains("Halaman gagal dibuka"))
+        assertTrue(html.contains("DNS gagal"))
+        assertTrue(html.contains("192.168.0.1"))
+        assertTrue(html.contains("Coba lagi"))
+        // Situs umum tidak diberi petunjuk router.
+        val umum = LogikaUrl.htmlError("https://contoh.com", "Gagal", "x")
+        assertFalse(umum.contains("192.168.0.1"))
+        // URL jahat tidak bisa menyuntik HTML.
+        val jahat = LogikaUrl.htmlError(
+            "http://x/\"><script>alert(1)</script>", "Gagal", "x"
+        )
+        assertFalse(jahat.contains("<script>"))
+    }
+
+    @Test
     fun mesinCariDikenali() {
         assertTrue(LogikaUrl.domainMesinCari("https://www.google.com/search?q=x"))
         assertFalse(LogikaUrl.domainMesinCari("https://contoh.com"))
